@@ -1,0 +1,24 @@
+\section{Introduccion}
+
+On this document we will try to describe a deep learning phenomenom: the forgetting resulting of a domain adaptation
+from different perspectives.
+
+\subsection{Domain adaptation}
+
+Given:
+\begin{itemize}
+    \item{A set of datasets $D = \{D_0, \ldots, D_n\}, where D_i = \{(y_j, x_j)\}$}
+    \item {A training method $G$, where $G(\theta_{rand}, D_i) = \hat\theta$}, where $\theta_{rand}$ is a random initialized set of weights
+    \item {The model weights $\theta_0$,  where  $\theta_0 = G(D_0)$}
+    \item {A perofrmance metric defined by $\mathcal{P}(\theta_, D_i) = p_i,j$}
+\end{itemize}
+
+We can define domain adaptation as a method which receives an already trained model
+$\theta = G(\theta_0, D_0)$, where $\hat\theta = \mathcal{A}(\theta, D_i)$,  
+$\mathcal{P}(\hat\theta, D_i) > \mathcal{P}(\theta, D_i)$, $i>0$.
+
+\subsection{Forgetting}
+
+Given two models, the model $\theta_0 = G(\theta_{rand}, D_0)$, $\theta_1 = \mathcal{A}(\theta_0, D_1)$, a function $\mathcal{P}$
+the forgetting is the delta in performance measured over $D_0$, $\mathcal{F} = \mathcal{P}(\theta_0, D_0) - \mathcal{P}(\theta_1, D_0)$
+
