@@ -1,0 +1,26 @@
+\subsection{Hypotheses}
+
+Our first measurements over the models of chapter 1 motivate the hypotheses. A crosscoder trained over the five
+checkpoints (base, and both methods after each stage) does not find latents created or deleted by any of the methods,
+but SFT rotates many more latents than SDFT, and the rotated ones are the latents of tool use and science, not
+the ones of general text.
+
+From there, we set three hypotheses:
+
+\begin{itemize}
+    \item \textbf{H1, anatomy.} The forgetting does not come from creating or deleting features, but from
+    \textbf{rotating the direction} in which the latents shared by the old and the new task write. The same feature is
+    kept, but repurposed for the new task.
+
+    \item \textbf{H2, prediction.} The rotation $R$ of the shared latents tracks the forgetting of the old task,
+    item by item. As explained before, we do not expect $R$ to beat the KL, but to explain a meaningful part
+    of what the KL explains.
+
+    \item \textbf{H3, control.} Since $R$ is written in terms of latent directions, acting on those directions changes
+    the forgetting: rotating the shared latents back to their previous direction recovers part of the old task,
+    while a random rotation of the same angle does not, and penalizing the rotation during the fine tune reduces
+    the forgetting.
+\end{itemize}
+
+H3 is the one which makes the prediction controllable: if H2 holds but H3 does not, the rotation would be only
+another correlate of the forgetting, as the KL is.

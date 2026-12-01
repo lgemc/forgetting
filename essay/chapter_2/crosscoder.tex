@@ -1,0 +1,30 @@
+\subsection{Shared latents and rotations}
+
+To find those components we will use a crosscoder \cite{Sparse_Crosscoder_Lindse_2024}, a sparse dictionary which
+reads the activations of several models at the same site, with one encoder shared by all the models and one decoder
+per model.
+
+Given the residual stream $h^{(m)}$ of the model $m$ at some layer, the crosscoder computes a single sparse code
+$f_j \geq 0$ for each latent $j$, and reconstructs each model with its own decoder vectors $d_j^{(m)}$:
+
+\[
+h^{(m)} \approx \sum_j f_j \, d_j^{(m)}
+\]
+
+Since the code is shared, a latent $j$ means the same in every model, and what can change between models is only
+what the latent writes. With this we can classify the change of each latent in three kinds:
+
+\begin{itemize}
+    \item \textbf{Created or deleted}: the decoder norm of the latent is close to zero in one of the models.
+    \item \textbf{Scaled}: the latent writes in the same direction, but with a different norm.
+    \item \textbf{Rotated}: the latent writes in a different direction, $\cos(d_j^{(1)}, d_j^{(2)}) < 1$.
+\end{itemize}
+
+We will call \textbf{shared latents} the ones which fire on both tasks, the old one $D_1$ and the new one $D_2$,
+and we will measure the rotation of a model $\theta_2$ against $\theta_1$ over the old task as:
+
+\[
+R = \sum_{j \in \mathcal{S}} w_j \, \big(1 - \cos(d_j^{(1)}, d_j^{(2)})\big), \quad w_j = \mathbb{E}_{D_1}[f_j]
+\]
+
+where $\mathcal{S}$ is the set of shared latents, so a rotation counts more when the latent is used more by the old task.

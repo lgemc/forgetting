@@ -1,0 +1,33 @@
+\subsection{The KL already predicts the forgetting}
+
+The first candidate to explain the forgetting is not mechanistic. As is claimed in \cite{RL_s_Razor_Why_Shenfe_2025},
+the forgetting follows how far the output distribution of the model moves, measured as the KL divergence between
+the fine tuned model and the previous one, and not how far the weights move.
+
+Given the previous model $\theta_1$ and the model after the science stage $\theta_2$, for a context $c_t$ of the old task
+we can define the per token KL as:
+
+\[
+K(c_t) = KL\big(\pi_{\theta_1}(\cdot \mid c_t) \,\|\, \pi_{\theta_2}(\cdot \mid c_t)\big)
+= \sum_{v \in \mathcal{V}} \pi_{\theta_1}(v \mid c_t) \log \frac{\pi_{\theta_1}(v \mid c_t)}{\pi_{\theta_2}(v \mid c_t)}
+\]
+
+where $\mathcal{V}$ is the vocabulary of the model, and $c_t = (x, y_{<t})$ is the prompt $x$ of the old task
+followed by the first $t-1$ tokens of the answer $y$ of the previous model. The KL of a whole answer
+of $T$ tokens is the mean over its tokens, $K(x, y) = \frac{1}{T} \sum_{t=1}^{T} K(c_t)$.
+
+On our models this holds: on the tool use prompts, the KL of SFT is about 4 times the one of SDFT,
+while the weights of SFT moved only about 1.5 times more.
+
+Even more, when the previous model is confident about its own answer, the drop of log probability over its answer
+and the KL are almost the same quantity, token by token. This means the KL does not only predict the forgetting,
+\textbf{it is the forgetting measured in another way}, and any predictor without access to the outputs of the new model
+over the old task competes against something which is true by construction.
+
+So, here \textbf{we are not trying to surpass the KL as a predictor of the forgetting}. The problem with the KL is
+that it tells us how much the outputs moved, but not which part of the model moved them. The only way to act
+on it is to constrain the outputs, which on our preliminary runs also costs the learning of the new task.
+
+What we are looking for is a \textbf{controllable} prediction of the forgetting. Here we will understand controllable as
+a prediction where each term corresponds to a component of the model that we can measure and intervene,
+so the prediction can be tested by changing that component and not only by correlation.
