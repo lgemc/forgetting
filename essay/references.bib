@@ -32,4 +32,90 @@
   month = {3},
   title = {Beyond Static Models: An Evolving Framework for Continual Learning in Large Language Models across Training Stages},
   url = {http://arxiv.org/abs/2603.12658v2},
-  year = {2026},                                                                                                                                                    }
+  year = {2026},
+}
+
+@article{Self_Distillati_Shenfe_2026,
+  abstract = {Continual learning, enabling models to acquire new skills and knowledge without degrading existing capabilities, remains a fundamental challenge for foundation models. While on-policy reinforcement learning can reduce forgetting, it requires explicit reward functions that are often unavailable. Learning from expert demonstrations, the primary alternative, is dominated by supervised fine-tuning (SFT), which is inherently off-policy. We introduce Self-Distillation Fine-Tuning (SDFT), a simple method that enables on-policy learning directly from demonstrations. SDFT leverages in-context learning by using a demonstration-conditioned model as its own teacher, generating on-policy training signals that preserve prior capabilities while acquiring new skills. Across skill learning and knowledge acquisition tasks, SDFT consistently outperforms SFT, achieving higher new-task accuracy while substantially reducing catastrophic forgetting. In sequential learning experiments, SDFT enables a single model to accumulate multiple skills over time without performance regression, establishing on-policy distillation as a practical path to continual learning from demonstrations.},
+  author = {Shenfeld, Idan and Damani, Mehul and H{\"u}botter, Jonas and Agrawal, Pulkit},
+  eprint = {2601.19897v2},
+  eprintclass = {cs.LG},
+  eprinttype = {arxiv},
+  month = {1},
+  title = {Self-Distillation Enables Continual Learning},
+  url = {http://arxiv.org/abs/2601.19897v2},
+  year = {2026},
+}
+
+@article{LoRA_Low_Rank_Hu_Ed_2021,
+  abstract = {An important paradigm of natural language processing consists of large-scale pre-training on general domain data and adaptation to particular tasks or domains. As we pre-train larger models, full fine-tuning, which retrains all model parameters, becomes less feasible. Using GPT-3 175B as an example -- deploying independent instances of fine-tuned models, each with 175B parameters, is prohibitively expensive. We propose Low-Rank Adaptation, or LoRA, which freezes the pre-trained model weights and injects trainable rank decomposition matrices into each layer of the Transformer architecture, greatly reducing the number of trainable parameters for downstream tasks. Compared to GPT-3 175B fine-tuned with Adam, LoRA can reduce the number of trainable parameters by 10,000 times and the GPU memory requirement by 3 times. LoRA performs on-par or better than fine-tuning in model quality on RoBERTa, DeBERTa, GPT-2, and GPT-3, despite having fewer trainable parameters, a higher training throughput, and, unlike adapters, no additional inference latency. We also provide an empirical investigation into rank-deficiency in language model adaptation, which sheds light on the efficacy of LoRA. We release a package that facilitates the integration of LoRA with PyTorch models and provide our implementations and model checkpoints for RoBERTa, DeBERTa, and GPT-2 at https://github.com/microsoft/LoRA.},
+  author = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  eprint = {2106.09685v2},
+  eprintclass = {cs.CL},
+  eprinttype = {arxiv},
+  month = {6},
+  title = {LoRA: Low-Rank Adaptation of Large Language Models},
+  url = {http://arxiv.org/abs/2106.09685v2},
+  year = {2021},
+}
+
+@article{LoRA_Learns_Les_Biderm_2024,
+  abstract = {Low-Rank Adaptation (LoRA) is a widely-used parameter-efficient finetuning method for large language models. LoRA saves memory by training only low rank perturbations to selected weight matrices. In this work, we compare the performance of LoRA and full finetuning on two target domains, programming and mathematics. We consider both the instruction finetuning (approximately 100K prompt-response pairs) and continued pretraining (20B unstructured tokens) data regimes. Our results show that, in the standard low-rank settings, LoRA substantially underperforms full finetuning. Nevertheless, LoRA better maintains the base model\textquotesingle s performance on tasks outside the target domain. We show that LoRA mitigates forgetting more than common regularization techniques such as weight decay and dropout; it also helps maintain more diverse generations. Finally, we show that full finetuning learns perturbations with a rank that is 10-100X greater than typical LoRA configurations, possibly explaining some of the reported gaps. We conclude by proposing best practices for finetuning with LoRA.},
+  author = {Biderman, Dan and Portes, Jacob and Ortiz, Jose Javier Gonzalez and Paul, Mansheej and Greengard, Philip and Jennings, Connor and King, Daniel and Havens, Sam and Chiley, Vitaliy and Frankle, Jonathan and Blakeney, Cody and Cunningham, John P.},
+  eprint = {2405.09673v2},
+  eprintclass = {cs.LG},
+  eprinttype = {arxiv},
+  month = {5},
+  title = {LoRA Learns Less and Forgets Less},
+  url = {http://arxiv.org/abs/2405.09673v2},
+  year = {2024},
+}
+
+@article{A_Mathematical_Nelson_2021,
+  abstract = {We attempt to take initial steps towards reverse-engineering transformers. We study attention-only transformers with two layers or less. We find that specific attention heads (\textquotesingle induction heads\textquotesingle ) explain in-context learning in these small models, and these heads only develop in models with at least two attention layers. We also conceptualize transformers in a mathematically equivalent but more interpretable way, decomposing attention into QK and OV circuits, and understanding attention head composition.},
+  author = {Elhage, Nelson and Nanda, Neel and Olsson, Catherine and Henighan, Tom and Joseph, Nicholas and Mann, Ben and Askell, Amanda and Bai, Yuntao and Chen, Anna and Conerly, Tom and DasSarma, Nova and Drain, Dawn and Ganguli, Deep and Hatfield-Dodds, Zac and Hernandez, Danny and Jones, Andy and Kernion, Jackson and Lovitt, Liane and Ndousse, Kamal and Amodei, Dario and Brown, Tom and Clark, Jack and Kaplan, Jared and McCandlish, Sam and Olah, Chris},
+  title = {A Mathematical Framework for Transformer Circuits},
+  url = {https://transformer-circuits.pub/2021/framework/index.html},
+  year = {2021},
+}
+
+@article{RL_s_Razor_Why_Shenfe_2025,
+  abstract = {Comparison of fine-tuning models with reinforcement learning (RL) and supervised fine-tuning (SFT) reveals that, despite similar performance at a new task, RL preserves prior knowledge and capabilities significantly better. We find that the degree of forgetting is determined by the distributional shift, measured as the KL-divergence between the fine-tuned and base policy evaluated on the new task. Our analysis reveals that on-policy RL is implicitly biased towards KL-minimal solutions among the many that solve the new task, whereas SFT can converge to distributions arbitrarily far from the base model. We validate these findings through experiments with large language models and robotic foundation models and further provide theoretical justification for why on-policy RL updates lead to a smaller KL change. We term this principle \textdollar \textbackslash textit{RL\textquotesingle s Razor}\textdollar : among all ways to solve a new task, RL prefers those closest in KL to the original model.},
+  author = {Shenfeld, Idan and Pari, Jyothish and Agrawal, Pulkit},
+  eprint = {2509.04259v1},
+  eprintclass = {cs.LG},
+  eprinttype = {arxiv},
+  month = {9},
+  title = {RL\textquotesingle s Razor: Why Online Reinforcement Learning Forgets Less},
+  url = {http://arxiv.org/abs/2509.04259v1},
+  year = {2025},
+}
+@article{Qwen3_Technical_Yang_2025,
+  author = {Yang, An and Li, Anfeng and Yang, Baosong and Zhang, Beichen and Hui, Binyuan and Zheng, Bo and Yu, Bowen and others},
+  eprint = {2505.09388},
+  eprinttype = {arxiv},
+  eprintclass = {cs.CL},
+  title = {Qwen3 Technical Report},
+  url = {https://arxiv.org/abs/2505.09388},
+  year = {2025},
+}
+
+@article{ToolAlpaca_Tang_2023,
+  author = {Tang, Qiaoyu and Deng, Ziliang and Lin, Hongyu and Han, Xianpei and Liang, Qiao and Sun, Le},
+  eprint = {2306.05301},
+  eprinttype = {arxiv},
+  eprintclass = {cs.CL},
+  title = {ToolAlpaca: Generalized Tool Learning for Language Models with 3000 Simulated Cases},
+  url = {https://arxiv.org/abs/2306.05301},
+  year = {2023},
+}
+
+@article{SciKnowEval_Feng_2025,
+  author = {Feng, Kehua and Shen, Xinyi and Wang, Weijie and Zhuang, Xiang and Tang, Yuqi and Zhang, Qiang and Ding, Keyan},
+  eprint = {2406.09098},
+  eprinttype = {arxiv},
+  eprintclass = {cs.CL},
+  title = {SciKnowEval: Evaluating Multi-level Scientific Knowledge of Large Language Models},
+  url = {https://arxiv.org/abs/2406.09098},
+  year = {2025},
+}

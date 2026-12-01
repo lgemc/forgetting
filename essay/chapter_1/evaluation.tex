@@ -1,0 +1,6 @@
+\subsubsection{Evaluation}
+
+The performance metric $\mathcal{P}$ is the accuracy over the held out split of each task, with greedy decoding
+and up to 2048 new tokens: 97 questions for tool use and 507 for science. Since the tool use split is small,
+the forgetting is measured per question, comparing the same model before and after the science stage
+with an exact McNemar test.

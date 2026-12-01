@@ -1,0 +1,30 @@
+\subsection{Model setup}
+
+Due a time constrains, we will use the model Qwen/Qwen3-0.6B thinking \cite{Qwen3_Technical_Yang_2025}.
+
+The original paper uses the Qwen family too, in specific Qwen2.5-7B-Instruct \cite{Self_Distillati_Shenfe_2026},
+and warns about the usage of small models. However, we have found the 0.6B model to reproduce the behaviour
+reported on the 7B one, probably because it is trained with thinking chains which could improve its capabilities.
+We have not proven the reason behind this replication, so we will take it as an assumption of the setup.
+
+We will also use the same training settings for both methods, so the only difference between the two final models
+is the method itself and not the hyperparameters. This means that the comparison is \textbf{same settings} and not
+best against best, as is done in \cite{Self_Distillati_Shenfe_2026}.
+
+\subsubsection{Tasks and data}
+
+Following the sequential experiment of \cite{Self_Distillati_Shenfe_2026}, the domain adaptation consist of two stages:
+
+\begin{itemize}
+    \item Tool use $D_1$ \cite{ToolAlpaca_Tang_2023}: the model must choose a tool and write its arguments.
+    \item Science $D_2$ \cite{SciKnowEval_Feng_2025}: multiple choice questions, where the answer is the letter inside the
+    \texttt{<answer>} tag.
+\end{itemize}
+
+Both methods start from the base model $\theta_0$, are trained on tool use, and then continue from that model on science.
+Using the notation of the introduction, for each method we get:
+
+$$\theta_1 = \mathcal{A}(\theta_0, D_1), \quad \theta_2 = \mathcal{A}(\theta_1, D_2)$$
+
+and the forgetting we are interested in is the one over the tool use task during the science stage,
+$\mathcal{F} = \mathcal{P}(\theta_1, D_1) - \mathcal{P}(\theta_2, D_1)$.

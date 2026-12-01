@@ -1,0 +1,40 @@
+\subsubsection{Datasets}
+
+We use the same splits released with \cite{Self_Distillati_Shenfe_2026}:
+
+\begin{center}
+\begin{tabular}{lrr}
+    \hline
+    Dataset & Train & Eval \\
+    \hline
+    Tool use & 4046 & 97 \\
+    Science & 2674 & 507 \\
+    \hline
+\end{tabular}
+\end{center}
+
+\textbf{Tool use.} The prompt contains the documentation of an API and a user instruction, and the demonstration
+is a short thought followed by the tool call:
+
+\begin{verbatim}
+Prompt: ... Name: Dogs ...
+        Can you show me a picture of a Beagle?
+Demonstration:
+        I need to find a picture of a Beagle.
+        Action: randomImage
+        Action Input: {"breed": "Beagle"}
+\end{verbatim}
+
+\textbf{Science.} A question with four options, and a demonstration with the reasoning and the letter:
+
+\begin{verbatim}
+Prompt: What is the dilution factor if a 0.1 mL volume
+        is diluted to 25.0 mL?
+        A: 500  B: 100  C: 200  D: 250
+Demonstration:
+        <reasoning>
+        The dilution factor is the ratio of the final volume
+        to the original volume ... 25.0 mL / 0.1 mL = 250
+        </reasoning>
+        <answer>D</answer>
+\end{verbatim}
