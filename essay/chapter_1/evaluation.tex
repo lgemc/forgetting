@@ -1,3 +1,26 @@
+\subsection{Experimental configuration}
+
+Both methods are trained with the same settings, so the only difference between the final models is the method.
+
+\subsubsection{Hyperparameters}
+
+\begin{center}
+\begin{tabular}{lp{0.5\columnwidth}}
+    \hline
+    Setting & Value \\
+    \hline
+    Learning rate & $5 \times 10^{-5}$, cosine, 10\% warmup \\
+    Epochs per stage & 2 \\
+    Prompts per optimizer step & 32 \\
+    Weight decay & 0 \\
+    Precision & bf16 \\
+    Max prompt length & 2048 tokens \\
+    Max completion length & 1024 tokens \\
+    Seed & 42 (43 to repeat the science stage of SFT) \\
+    \hline
+\end{tabular}
+\end{center}
+
 \subsubsection{Evaluation}
 
 The performance metric $\mathcal{P}$ is the accuracy over the held out split of each task, with greedy decoding

@@ -134,7 +134,9 @@ def train_sdft(start: str, task: str, output_dir: str, hp: Optional[Hyperparamet
     # memory, so a later vLLM in the same process, an evaluation or the next stage, could not start.
     import gc
 
-    trainer.llm = None
+    if getattr(trainer, "llm", None) is not None:
+        trainer.llm.llm_engine.engine_core.shutdown()
+        trainer.llm = None
     del trainer, model, teacher, ema
     gc.collect()
     torch.cuda.empty_cache()

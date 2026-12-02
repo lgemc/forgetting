@@ -1,0 +1,33 @@
+\section{Discussion}
+
+\subsection{Error analysis}
+
+Note the SFT model after tool use drops to 3.2\% on science. This is a format collapse and not lost knowledge:
+it answers the science questions in the tool use style (\textit{I need to \ldots}) and loops until it hits
+the length limit, so it gives an answer to only 1\% of the questions.
+
+The same mismatch of format is part of what SFT forgets on tool use: since its demonstrations are rendered after an
+empty \texttt{<think></think>} block, it also learns to answer without reasoning, while self distill learning keeps
+the reasoning of the model.
+
+\subsection{Limitations}
+
+\begin{itemize}
+    \item \textbf{Model size.} We use a 0.6B model, and we have not proven why it reproduces the behaviour reported
+    on the 7B one. On Qwen3-4B the same rotation exists, with the same relative size, but SFT does not forget tool use
+    ($-0.1$ points). So whether the rotation becomes forgetting depends on the model size, the bigger model absorbs it.
+    \item \textbf{Same settings, not best against best.} Both methods use the same hyperparameters, so the comparison
+    does not tell which method is better when each one is tuned.
+    \item \textbf{Training without thinking.} The SFT demonstrations have no thinking section, which mixes the
+    forgetting of the task with the forgetting of the format.
+    \item \textbf{Small effect of the penalty.} Most of the reduction of the forgetting comes from a longer warmup,
+    and what the rotation penalty adds on top is of the order of the standard error.
+    \item \textbf{Seeds.} Most of the numbers come from one or two seeds.
+\end{itemize}
+
+\subsection{Ethical considerations}
+
+All the datasets are public, and none of them contains personal data. The work is about understanding and reducing
+the forgetting of a model, which is useful to keep the behaviours learned before an adaptation. The same tools could
+also be used to find which directions to change to remove a behaviour on purpose, as a safety behaviour, so the
+results should be read as a description of how the forgetting happens and not as a recipe to adapt a model safely.

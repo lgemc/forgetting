@@ -1,6 +1,6 @@
-\subsection{Findings}
+\subsection{Mechanistic findings}
 
-All the measurements below are over the models of chapter 1, with a BatchTopK crosscoder \cite{BatchTopK_Bussma_2024}
+All the measurements below are over the models of Section~\ref{sec:retention}, with a BatchTopK crosscoder \cite{BatchTopK_Bussma_2024}
 (Appendix~\ref{app:batchtopk}) over the residual stream
 after the block 22 of 28 (about 80\% of the depth), trained over the five checkpoints at the same time:
 the base model, and both methods after each stage. Unless said otherwise, the numbers are for the seed 42 and the
@@ -399,21 +399,3 @@ A few observations about \texttt{rotdir}:
     about 1.3 points, of the order of the standard error, but with the same sign on both seeds.
     \item SDFT is still the best method on retention.
 \end{itemize}
-
-\textbf{Scale.} On Qwen3-4B the same rotation exists, with the same relative size, but SFT does not forget tool use
-($-0.1$ points). So whether the rotation becomes forgetting depends on the model size, the bigger model absorbs it.
-
-\subsubsection{Summary}
-
-\begin{itemize}
-    \item \textbf{H1} holds: no latent is created or deleted, the forgetting comes with the rotation of the latents
-    of the tasks, and SFT rotates about 4 times more than SDFT on the stage where it forgets.
-    \item \textbf{H2} holds in its weak form: the rotation tracks the forgetting (up to 0.74), but the KL is still
-    the best predictor (0.96), as we expected.
-    \item \textbf{H3} holds partially: the rotation is causal, applied alone it reproduces most of the forgetting, and
-    penalizing only that direction during training reduces the forgetting at no cost of science. But undoing it after
-    training does not work, and its contribution on top of a longer warmup is small.
-\end{itemize}
-
-This is what we mean by a controllable prediction: the KL tells us how much the model will forget, while the rotation
-tells us \textbf{where} it forgets, and that location is something we can reproduce, measure and penalize.

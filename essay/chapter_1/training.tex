@@ -10,7 +10,7 @@ The teacher is the same model, but its prompt also contains the golden demonstra
 The loss is the per token forward KL between the teacher and the student, $KL(\pi_{teacher} \| \pi_{student})$,
 over the full vocabulary. Our implementation starts from the official code released by the authors
 \cite{Self_Distillati_Code_2026}, a trainer built on TRL, to which we added our tool use split, the evaluations
-and, in chapter 2, the regularization terms.
+and, for H3, the regularization terms.
 
 \subsubsection{Supervised fine tune}
 
@@ -19,25 +19,3 @@ only over the completion. Since the chat template of Qwen3 renders each demonstr
 \texttt{<think></think>} block, this method also teaches the model to answer without reasoning, while
 self distill learning keeps the reasoning of the model. Part of what we measure is then how much each method
 disturbs the output format, which is itself a form of forgetting.
-
-\textbf{Note}: I must admit this way to train without thinking is weird, probably as a future work we can 
-use a dataset which also includes the thinking section to not broke the model format.
-
-\subsubsection{Hyperparameters}
-
-\begin{center}
-\begin{tabular}{lp{0.5\columnwidth}}
-    \hline
-    Setting & Value \\
-    \hline
-    Learning rate & $5 \times 10^{-5}$, cosine, 10\% warmup \\
-    Epochs per stage & 2 \\
-    Prompts per optimizer step & 32 \\
-    Weight decay & 0 \\
-    Precision & bf16 \\
-    Max prompt length & 2048 tokens \\
-    Max completion length & 1024 tokens \\
-    Seed & 42 (43 to repeat the science stage of SFT) \\
-    \hline
-\end{tabular}
-\end{center}

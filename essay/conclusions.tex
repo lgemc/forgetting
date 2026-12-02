@@ -1,0 +1,23 @@
+\section{Conclusions and future work}
+
+\begin{itemize}
+    \item \textbf{H1} holds: no latent is created or deleted, the forgetting comes with the rotation of the latents
+    of the tasks, and SFT rotates about 4 times more than SDFT on the stage where it forgets.
+    \item \textbf{H2} holds in its weak form: the rotation tracks the forgetting (up to 0.74), but the KL is still
+    the best predictor (0.96), as we expected.
+    \item \textbf{H3} holds partially: the rotation is causal, applied alone it reproduces most of the forgetting, and
+    penalizing only that direction during training reduces the forgetting at no cost of science. But undoing it after
+    training does not work, and its contribution on top of a longer warmup is small.
+\end{itemize}
+
+This is what we mean by a controllable prediction: the KL tells us how much the model will forget, while the rotation
+tells us \textbf{where} it forgets, and that location is something we can reproduce, measure and penalize.
+
+As future work:
+
+\begin{itemize}
+    \item Use a dataset which also includes the thinking section, so the supervised fine tune does not break the
+    format of the model and the forgetting of the task can be separated from the forgetting of the format.
+    \item Study why the bigger model absorbs the rotation without forgetting.
+    \item Find a way to undo the rotation after training, since rotating back on the trained model does not work.
+\end{itemize}

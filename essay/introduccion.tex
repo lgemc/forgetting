@@ -1,9 +1,11 @@
-\section{Introduccion}
+\section{Introduction}
 
 On this document we will try to describe a deep learning phenomenom: the forgetting resulting of a domain adaptation
 from different perspectives.
 
-\subsection{Domain adaptation}
+\subsection{Problem}
+
+\subsubsection{Domain adaptation}
 
 Given:
 \begin{itemize}
@@ -17,8 +19,37 @@ We can define domain adaptation as a method which receives an already trained mo
 $\theta = G(\theta_0, D_0)$, where $\hat\theta = \mathcal{A}(\theta, D_i)$,  
 $\mathcal{P}(\hat\theta, D_i) > \mathcal{P}(\theta, D_i)$, $i>0$.
 
-\subsection{Forgetting}
+\subsubsection{Forgetting}
 
 Given two models, the model $\theta_0 = G(\theta_{rand}, D_0)$, $\theta_1 = \mathcal{A}(\theta_0, D_1)$, a function $\mathcal{P}$
 the forgetting is the delta in performance measured over $D_0$, $\mathcal{F} = \mathcal{P}(\theta_0, D_0) - \mathcal{P}(\theta_1, D_0)$
 
+\subsection{Motivation}
+
+As is claimed in \cite{Self_Distillati_Shenfe_2026}, on policy methods are less prone
+to forget that the off policy methods.
+
+Here we will understand on policy as the methods where the \textbf{model outputs are used to score the response} while
+on off policy ones are those where the model updates are only \textbf{given from outside}.
+
+For example, the self distill techique uses the model examples which indirectly teach the right answer to the
+student, while supervised fine tune perform backward passes on the losses over data which is tagged by humans,
+the model is never included in the process.
+
+We assume a very scoped objective: understand the anatomy and dynamics of the forgetting comparing standard
+supervised fine tune and self distill learning, and find out \textbf{what changes inside the model} when it forgets.
+The KL between the outputs of the model before and after the adaptation already predicts how much it forgets
+\cite{RL_s_Razor_Why_Shenfe_2025}, but it does not tell us which part of the model is responsible, so it cannot be
+used to act on the forgetting without also constraining the learning of the new task.
+
+\subsection{Contributions}
+
+\begin{itemize}
+    \item We reproduce, on Qwen3-0.6B and on a tool use eval eight times bigger than the original one, the claim that
+    self distill learning forgets less than supervised fine tune, with both methods learning science almost equally.
+    \item Using a crosscoder over the checkpoints, we show that no latent is created or deleted: the forgetting comes
+    with the \textbf{rotation} of the cross-task latents, and SFT rotates about four times more than SDFT.
+    \item We show that the rotation tracks the forgetting item by item, although the KL remains the best predictor.
+    \item We show that the rotation is causal: applied alone it reproduces most of the forgetting, and penalizing only
+    that direction during training reduces the forgetting at no cost of science.
+\end{itemize}
