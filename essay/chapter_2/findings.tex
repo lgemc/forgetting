@@ -119,27 +119,57 @@ which is about 5 points.
 \textbf{Rotating back.} Here both models are SFT models, and only the stage changes: the \textbf{tool use model}
 is the SFT model after the tool use stage ($\theta_1$), and the \textbf{science model} is the same model after the
 science stage ($\theta_2$). A superscript $\mathrm{tool}$ or $\mathrm{science}$ says from which of the two a decoder
-$d_j$ or a stream $h$ comes; in Section~\ref{sec:crosscoder} they are $d_j^{(1)}$ and $d_j^{(2)}$. We take the tool use
-model and, at the layer 22, we add the change that the science stage makes to
-its stream, $\Delta h = h^{\mathrm{science}} - h^{\mathrm{tool}}$, so the following blocks are still the ones of the tool use model.
-This patch gives a KL over tool use which we take as the reference. The rotation of a latent is an angle, $\alpha_j$
-between its decoders in the two models, but to remove it from a hidden state we need a vector: the part of the change
-of its write which is perpendicular to its previous decoder direction, $\Delta d_j^{\perp}$, which is what turns the
-latent by $\alpha_j$ (Figure~\ref{fig:rotate_back}). Its contribution to the stream is
-$\Delta^{\perp} = \sum_j f_j \, \Delta d_j^{\perp}$, summed over the 5,676 latents of H1 with their activations $f_j$.
-We patch $\Delta h - \Delta^{\perp}$ instead of $\Delta h$, which leaves every latent on its previous direction with only its length
-changed. The KL falls to 24\%, so removing the rotation recovers 76\%. The direction is what matters: $\Delta^{\perp}$
-alone produces only 17\% of the KL, and a random perpendicular vector of the same size per latent produces only 2\%,
-so what damages the model is how the rotation lines up with the rest of the change, not its size. On our first runs (original split) the same test recovered between 62\% and 67\% of the drop of log probability.
+$d_j$ or a stream $h$ comes; in Section~\ref{sec:crosscoder} they are $d_j^{(1)}$ and $d_j^{(2)}$.
+
+\textit{The idea.} The science stage changes the stream of the layer 22 by
+$\Delta h = h^{\mathrm{science}} - h^{\mathrm{tool}}$, read on the same token in both models. We split this change
+in two pieces that add up to it:
+
+\begin{itemize}
+    \item \textbf{The rotation}, $\Delta^{\perp}$: the latents \textbf{turning} the direction in which they write.
+    \item \textbf{The rest}, $\Delta h - \Delta^{\perp}$: everything else, as latents writing stronger or weaker,
+    firing more or less, and what the crosscoder does not explain.
+\end{itemize}
+
+Then we give the tool use model one piece at a time: we add it to its own stream at the layer 22, without any
+training, and let its own blocks 23--28 finish.
+
+\textit{Building the rotation.} The rotation of a latent is an angle, $\alpha_j$ between its decoders in the two
+models, but an angle cannot be added to a stream, we need a vector. For each latent we take the part of the change of
+its decoder which is perpendicular to its previous direction, $\Delta d_j^{\perp}$, which is exactly what turns it by
+$\alpha_j$ (Figure~\ref{fig:rotate_back}). The rotation of a token is the sum over the 5,676 latents of H1 with their
+activations, $\Delta^{\perp} = \sum_j f_j \, \Delta d_j^{\perp}$. Without it, every latent keeps writing in its previous
+direction, and only its length changes.
+
+\textit{The damage meter.} To score each piece we use the KL over the tool use answers: how much the answers of the
+model move, 0 if they do not move at all. The full change $\Delta h$ is the reference, 100\%, and every piece is a
+percentage of it:
+
+\begin{itemize}
+    \item \textbf{Without the rotation} (only the rest): 24\% of the damage is left. Taking the rotation out makes
+    76\% of the damage disappear.
+    \item \textbf{Only the rotation}: 17\%.
+\end{itemize}
+
+The two do not add up to 100\%, and they should not, since the damage is not a sum of separate pieces. Alone the
+rotation does little, but together with the rest of the change it does most of the damage, as two people pushing a car,
+where each alone barely moves it, but removing one stops most of the movement.
+
+\textit{The control.} Is any turn harmful, or only this one? We build a \textbf{fake rotation}: each latent turns by
+the same amount as in the real one, but in a random direction. It is a test, not a fix: nobody would apply it to the
+model, and it does not teach any science. Alone it moves the answers only 2\%, against 17\% for the real rotation, so
+what hurts is the \textbf{direction} in which the science stage turned the latents, not how much they turned. On our
+first runs (original split) the same test recovered between 62\% and 67\% of the drop of log probability.
 
 \begin{figure*}[tbp]
 \centering
 \resizebox{0.85\linewidth}{!}{\input{figures/rotate_back_diagram.tex}}
 \caption{Rotating back. (a) For each latent, the change of its write over the science stage, from the tool use model to the science model, is split into a
 part along its previous direction (parallel) and a perpendicular part $\Delta d_j^{\perp}$, the vector that turns the
-latent by the angle $\alpha_j$ (the rotation). (b) The change of the layer 22 is patched into the tool use model, and we
-compare the KL over tool use of the full change ($\Delta h$) against $\Delta h - \Delta^{\perp}$, $\Delta^{\perp}$
-alone, and a random perpendicular vector of the same size.}
+latent by the angle $\alpha_j$ (the rotation). (b) Changes are injected at layer 22 of the tool use model and read on the
+damage meter, the KL over its tool use answers as a percentage of the full change $\Delta h$: the full change without
+the rotation ($\Delta h - \Delta^{\perp}$), only the rotation ($\Delta^{\perp}$), and a fake rotation, a random
+perpendicular vector of the same size.}
 \label{fig:rotate_back}
 \end{figure*}
 
@@ -232,17 +262,32 @@ cross-task latents. The real test does the same with a stream of 1,024 dimension
     distribution with the one of the unpatched tool use model, $\mathrm{KL}(\text{tool} \,\|\, \text{patched})$, over
     all the tokens of its tool use answers.
 
-    \item \textbf{The shares.} Each KL is divided by the KL of the full change. In the real test this gives 100\% for
-    $\Delta h$, 24\% for $\Delta h - \Delta^{\perp}$, 17\% for $\Delta^{\perp}$ and 2\% for the random one. Removing
-    the rotation takes away 76\% of the damage, and a turn of the same size in another direction does almost
-    nothing.
+    \item \textbf{The damage meter.} Each KL is divided by the KL of the full change, the reference. In the real
+    test this gives 100\% for $\Delta h$, 24\% left for $\Delta h - \Delta^{\perp}$, 17\% for $\Delta^{\perp}$ alone
+    and 2\% for the fake one. Taking the rotation out makes 76\% of the damage disappear, and a turn of the same
+    size in another direction does almost nothing.
 \end{enumerate}
 
-\textbf{The rotation as an artifact.} We can summarize the change of the layer 22 with a single rigid rotation $R$,
-the orthogonal matrix which best maps the stream of the tool use model into the one of the science model (Procrustes), and fold
-it into the weights of the following blocks (Figure~\ref{fig:artifact}). Applied to the tool use model, without any training, this rotation
-reproduces 64\% of the forgetting of SFT, but only 19\% of the learning of science. So the rotation is almost a
-pure direction of damage, separated from the learning.
+\textbf{The rotation as an artifact.} Here we do not use the crosscoder. We summarize the change of the layer 22 with
+a single rigid rotation of the whole stream: we run the tool use model and the science model of SFT over the same text,
+the 80,824 answer tokens of the tool use eval, stack their streams after block 22 as $H^{\mathrm{tool}}$ and
+$H^{\mathrm{science}}$, and take the orthogonal matrix which best maps one into the other,
+\[
+R = \arg\min_{R^\top R = I} \big\| H^{\mathrm{tool}} R - H^{\mathrm{science}} \big\|,
+\]
+which has an exact solution with one SVD (Procrustes), so nothing is trained. Unlike $\Delta^{\perp}$, which is built latent
+by latent from the decoders, $R$ is one $1{,}024 \times 1{,}024$ matrix computed from the raw activations. It is a small
+turn, its mean rotation angle is 6$^\circ$, but it explains 62\% of the change of the stream on the tool use tokens,
+\[
+1 - \frac{\| H^{\mathrm{science}} - H^{\mathrm{tool}} R \|^2}{\| H^{\mathrm{science}} - H^{\mathrm{tool}} \|^2} = 0.62,
+\]
+and only 8\% of the change on 198,777 science tokens, where it was not fitted. We fold $R$ into the weights of the following blocks,
+so the result is an ordinary model (Figure~\ref{fig:artifact}). We apply it to the tool use model, without any
+training, and compare it with the real science model of SFT. On tool use, the tool use model scores 44.9\%; the science
+model drops to 32.8\% (12.1 points lost), and the tool use model with only the rotation drops to 37.2\% (7.7 points lost),
+so the rotation alone costs 64\% of the points the science stage costs. On science, the tool use model scores 3.2\%;
+the science model reaches 60.2\%, but the rotated model only 13.8\%, so the rotation brings 19\% of the gain.
+So the rotation is almost a pure direction of damage, separated from the learning.
 
 \begin{figure*}[tbp]
 \centering
@@ -254,9 +299,33 @@ blocks after the layer 22 of the science model were trained on the rotated strea
 \label{fig:artifact}
 \end{figure*}
 
-However, the effect is not symmetric: applying $R^{-1}$ to the science model only recovers 31\% of the forgetting
-and costs science, because the next layers of the science model already adapted to the rotated stream. Repairing after training
+However, the effect is not symmetric: applying the same matrix backwards, $R^{\top}$ (which is $R^{-1}$, since $R$ is orthogonal), to the science model takes its tool use from 32.8\% only to
+36.5\%, 3.7 of the 12.1 points lost (31\%), and its science falls from 60.2\% to 54.6\%, because the next layers of the science model already adapted to the rotated stream. Repairing after training
 does not beat a simple interpolation between the weights of both models.
+
+\textbf{The same damage meter for both tests.} The rotate-back test found the rotation with the crosscoder,
+$\Delta^{\perp}$, and the artifact with one matrix over the raw stream, $R$. Their percentages are not comparable
+as they are, since the artifact is read in accuracy and, going backwards, through the following blocks of the science
+model. So we put $R$ through the damage meter of the rotate-back test: its change of a token,
+$h^{\mathrm{tool}} R - h^{\mathrm{tool}}$, takes the place of $\Delta^{\perp}$, and everything else is the same
+(the tool use model, its own answers, the 753 items):
+
+\begin{center}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lrr}
+    \hline
+    What we inject & with $\Delta^{\perp}$ (crosscoder) & with $R$ (raw stream) \\
+    \hline
+    full change (the reference) & 100\% & 100\% \\
+    full change without the rotation & 24\% left & 26\% left \\
+    only the rotation & 17\% & 25\% \\
+    \hline
+\end{tabular}}
+\end{center}
+
+On the same meter both give the same answer: taking the rotation out makes about three quarters of the damage
+disappear, so the crosscoder and the raw stream agree. The 31\% of $R^{\top}$ is lower because it goes into the
+science model, whose following blocks already adapted to the rotated stream, and the 64\% of the rotate-forward
+test counts accuracy points, not the damage meter, so it is on a different scale.
 
 \textbf{Penalizing the rotation during training.} Since the rotation happens in the first steps, the natural place
 to act is during the training. We tried several regularization terms over the science stage of SFT, and only one

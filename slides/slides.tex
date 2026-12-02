@@ -12,6 +12,7 @@
 % The figures are shared with the essay: one source, two documents
 \graphicspath{{../essay/figures/}}
 \newcommand{\essayfig}[1]{\input{../essay/figures/#1}}
+\newcommand{\hidefakerotation}{}  % rotate_back_diagram: no control bar
 
 \setbeamertemplate{bibliography item}{}
 \renewcommand*{\bibfont}{\scriptsize}
@@ -38,7 +39,7 @@
         \item The rotation \textbf{tracks} the forgetting, and it \textbf{causes} it:
               \begin{itemize}
                   \item removing it recovers 76\% of the damage,
-                  \item applying it alone reproduces 64\% of the forgetting,
+                  \item applying it alone costs 7.7 of the 12.1 points of tool use that SFT loses (64\%),
                   \item penalizing it during training reduces the forgetting at almost no cost of science.
               \end{itemize}
         \item The KL tells us \emph{how much} the model forgets; the rotation tells us \emph{where}.
@@ -311,7 +312,7 @@ Demonstration:
         \item[H2, prediction] The rotation \textbf{tracks} the forgetting item by item. Not better than the KL,
               but a real part of it.
         \item[H3, control] Acting on the rotation \textbf{changes} the forgetting: undo it and the old task comes
-              back; a random turn of the same size does not; penalize it and the model forgets less.
+              back; penalize it and the model forgets less.
     \end{description}
     \vspace{0.5em}
     \alert{H3 is what makes it controllable.} Without it, the rotation is just another correlate, like the KL.
@@ -466,9 +467,9 @@ Demonstration:
     \resizebox{\textwidth}{!}{\essayfig{rotate_back_diagram.tex}}
 
     \raggedright\small
-    Patch the change of layer 22 into the tool use model, $\Delta h = h^{\mathrm{science}} - h^{\mathrm{tool}}$,
-    with and without the rotation part $\Delta^{\perp}$.
-    Removing it \textbf{recovers 76\%}; a random turn of the same size does almost nothing (2\%).
+    The science training changed layer 22 by $\Delta h$ = \textbf{the rotation} (latents turning) + \textbf{the rest}.
+    Inject one piece at a time into the tool use model (no training) and measure how much its answers move (KL).
+    The full change is the reference (100\%). \textbf{Without the rotation, only \good{24\%} of the damage is left.}
 \end{frame}
 
 \begin{frame}{Why the rotation becomes a vector}
@@ -519,28 +520,86 @@ Demonstration:
         \item Rotation in the stream:
               $\Delta^{\perp} = 2 \cdot (0, 0.5, 0) + 0.5 \cdot (0, -0.6, 0) = (0,\ 0.7,\ 0)$.
         \item Full change, read from both models: $\Delta h = (0.5,\ 0.8,\ 0.2)$.
-        \item The four patches, each added to $h^{\mathrm{tool}}$, then blocks 23--28, then KL:
+        \item The three patches, each added to $h^{\mathrm{tool}}$, then blocks 23--28, then KL:
     \end{enumerate}
     \centering\small
     \begin{tabular}{llr}
         \toprule
-        Patch & Toy vector & Real KL share \\
+        What we inject & Toy vector & Damage (real) \\
         \midrule
-        $\Delta h$ & $(0.5,\ 0.8,\ 0.2)$ & 100\% \\
-        $\Delta h - \Delta^{\perp}$ & $(0.5,\ 0.1,\ 0.2)$ & \good{24\%} \\
-        $\Delta^{\perp}$ alone & $(0,\ 0.7,\ 0)$ & 17\% \\
-        random $\Delta^{\perp}$, same size & $(0.18,\ 0.84,\ 0.8)$ & 2\% \\
+        full change $\Delta h$ (the reference) & $(0.5,\ 0.8,\ 0.2)$ & 100\% \\
+        rotation removed: $\Delta h - \Delta^{\perp}$ & $(0.5,\ 0.1,\ 0.2)$ & \good{24\%} left \\
+        rotation only: $\Delta^{\perp}$ & $(0,\ 0.7,\ 0)$ & 17\% \\
         \bottomrule
     \end{tabular}
+
+    \footnotesize\raggedright
+    24 + 17 $\neq$ 100: alone the rotation does
+    little, but with the rest it does most of the damage, like two people pushing a car.
+\end{frame}
+
+\begin{frame}{Test 2: what $R$ is}
+    \textbf{No crosscoder here}: $R$ comes from the raw layer 22 activations.
+    \small
+    \begin{enumerate}
+        \item Run the SFT tool use and science models on the \textbf{same text}: 80,824 tool use answer tokens.
+        \item Stack their streams after block 22: $H^{\mathrm{tool}}$, $H^{\mathrm{science}}$ (one row per token).
+        \item Best rotation between them, exact with one SVD (Procrustes), \textbf{nothing trained}:
+              \[ R = \arg\min_{R^\top R = I} \big\| H^{\mathrm{tool}} R - H^{\mathrm{science}} \big\| \]
+        \item Rotate back uses the \textbf{same} $R$: $R^{\top} = R^{-1}$, since $R$ is orthogonal.
+    \end{enumerate}
+    \normalsize
+    $R$ explains \bad{62\%} of the stream change on tool use tokens, only 8\% on 198,777 science tokens.
+
+    \vspace{0.3em}
+    \footnotesize
+    One $1{,}024 \times 1{,}024$ matrix, a small turn (mean angle 6$^\circ$); $\Delta^{\perp}$ instead is built latent by latent.
 \end{frame}
 
 \begin{frame}{Test 2: the rotation as an artifact}
     \centering
-    \resizebox{!}{0.72\textheight}{\essayfig{rotation_artifact_diagram.tex}}
+    \resizebox{!}{0.42\textheight}{\essayfig{rotation_artifact_diagram.tex}}
 
-    \raggedright\footnotesize
-    One orthogonal matrix $R$ applied to the tool use model reproduces \bad{64\% of the forgetting} but only
-    19\% of the science. Undoing it afterwards ($R^{\top}$) recovers only 31\%: later blocks already adapted.
+    \scriptsize
+    \begin{tabular}{lrr}
+        \toprule
+        Model & Tool use & Science \\
+        \midrule
+        base model (Qwen3-0.6B) & 37.6\% & 31.8\% \\
+        tool use model & 44.9\% & 3.2\% \\
+        tool use model $+ R$ (no training) & \bad{37.2\%} & 13.8\% \\
+        science model (SFT) & 32.8\% & 60.2\% \\
+        science model $+ R^{\top}$ & 36.5\% & 54.6\% \\
+        \bottomrule
+    \end{tabular}
+
+    $R$ alone: \bad{64\%} of SFT's tool use drop, 19\% of its science gain. $R^{\top}$: only 31\% of the drop back.
+\end{frame}
+
+\begin{frame}{Test 1 and Test 2 on the same damage meter}
+    \small
+    Test 1 found the rotation with the crosscoder ($\Delta^{\perp}$), Test 2 with one matrix ($R$).
+    Same damage meter for both: inject into the tool use model, see how much its answers move.
+
+    \vspace{0.2em}
+    \centering
+    \begin{tabular}{lrr}
+        \toprule
+        What we inject & with $\Delta^{\perp}$ (crosscoder) & with $R$ (raw stream) \\
+        \midrule
+        full change (the reference) & 100\% & 100\% \\
+        rotation removed & \good{24\%} left & \good{26\%} left \\
+        rotation only & 17\% & 25\% \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2em}
+    \raggedright
+    Same meter, same answer: without the rotation, \textbf{three quarters of the damage} disappear.
+    \begin{itemize}
+        \item Test 2's 31\%: $R^{\top}$ goes into the science model, whose later blocks already adapted.
+        \item Test 2's 64\%: accuracy points, not the damage meter.
+    \end{itemize}
 \end{frame}
 
 \begin{frame}{Test 3: penalize the rotation during training (\texttt{rotdir})}
