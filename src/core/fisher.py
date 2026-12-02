@@ -78,7 +78,7 @@ def answers(s: Setup, method: str, limit: Optional[int], append_eos: bool) -> Li
     return rows
 
 
-def item_streams(s: Setup, row: Dict, max_positions: int = 3072) -> Optional[Dict]:
+def item_streams(s: Setup, row: Dict, max_positions: int = 3072, with_reconstruction: bool = False) -> Optional[Dict]:
     got = item_ids(s.tokenizer, row, max_positions)
     if got is None:
         return None
@@ -88,11 +88,17 @@ def item_streams(s: Setup, row: Dict, max_positions: int = 3072) -> Optional[Dic
     pos = torch.arange(start - 1, n - 1, device=device)
     with torch.no_grad():
         streams = torch.stack([act.stream_at(m, ids, s.layer)[0] for m in s.models], dim=1)
-        f = s.coder.encode(s.coder.normalise(streams), batch_topk=False)[pos].float() * s.mask
+        f_all = s.coder.encode(s.coder.normalise(streams), batch_topk=False)[pos].float()
+        f = f_all * s.mask
         hb = act.stream_at(s.before, ids, s.layer)[0, pos].float()
         ha = act.stream_at(s.after, ids, s.layer)[0, pos].float()
-    return {"ids": ids, "pos": pos, "n": n, "f": f, "hb": hb, "ha": ha,
-            "targets": ids[0, pos + 1].tolist()}
+    out = {"ids": ids, "pos": pos, "n": n, "f": f, "hb": hb, "ha": ha, "targets": ids[0, pos + 1].tolist()}
+    if with_reconstruction:
+        with torch.no_grad():
+            recon = s.coder.decode(f_all) / s.coder.scales.view(1, -1, 1)     # raw scale, [positions, models, width]
+        out.update({"recon_b": recon[:, s.b], "recon_a": recon[:, s.a],
+                    "stream_b": streams[pos, s.b].float(), "stream_a": streams[pos, s.a].float()})
+    return out
 
 
 def fit_R(s: Setup, rows: List[Dict]) -> Dict:
@@ -206,3 +212,31 @@ def integrated(s: Setup, it: Dict, logp: torch.Tensor, path: torch.Tensor, steps
     for k in range(steps):
         g += kl_grad(s, it, logp, (k + 0.5) / steps * path)
     return g / steps
+
+
+def rotation_planes(R: torch.Tensor):
+    """Real Schur form of the orthogonal R (row convention h -> h R): R = Q T Q^T with T block diagonal.
+
+    Returns Q [width, width], the blocks as (start, size) and each block's angle in degrees. Plane k acts on the
+    columns Q[:, start:start+size]; a 1x1 block is a fixed (+1) or reflected (-1) direction."""
+    import scipy.linalg
+
+    T, Q = scipy.linalg.schur(R.double().cpu().numpy(), output="real")
+    blocks, i, d = [], 0, T.shape[0]
+    while i < d:
+        size = 2 if i + 1 < d and abs(T[i + 1, i]) > 1e-10 else 1
+        B = T[i:i + size, i:i + size]
+        angle = float(np.degrees(np.arccos(np.clip(np.trace(B) / size, -1, 1))))
+        blocks.append((i, size, angle))
+        i += size
+    return torch.tensor(Q, dtype=torch.float32), torch.tensor(T, dtype=torch.float32), blocks
+
+
+def plane_parts(h: torch.Tensor, Q: torch.Tensor, T: torch.Tensor, blocks) -> torch.Tensor:
+    """h (R - I) split per plane: [planes, positions, width], summing to h (R - I) exactly"""
+    z = h @ Q                                   # coordinates in the Schur basis
+    dz = z @ T - z                              # T is block diagonal, so each block only mixes its own coords
+    parts = []
+    for start, size, _ in blocks:
+        parts.append(dz[:, start:start + size] @ Q[:, start:start + size].T)
+    return torch.stack(parts)

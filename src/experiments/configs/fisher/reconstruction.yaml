@@ -1,0 +1,8 @@
+# Test 9: how much of the stage's change of the layer 22 stream the crosscoder reconstructs, and the share of the
+# damage (IG along the full change) that lives in what it does not reconstruct (its dark matter).
+test: reconstruction
+method: sft
+limit: null
+append_eos: true
+seed: 0
+steps: 4

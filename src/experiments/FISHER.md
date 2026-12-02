@@ -136,6 +136,65 @@ reasoning: 367,587 answer tokens). Its R explains 35.4% of the change (SFT: 62.3
   damage instead of angles.
 - The "first token" split does not apply to SDFT (its answers start with a reasoning block), so ignore that row.
 
+## 8. The damage per rotation plane of R (`planes.yaml`, `planes-sdft.yaml`)
+
+R is orthogonal, so its real Schur form R = Q T Qᵀ splits it into 512 planes, each turned by its own angle
+(mean 6.2°, the largest 64°). h(R − I) is split exactly into one piece per plane, and IG along the full change
+attributes the damage to each plane: the same yardstick as the latents of §4.
+
+| SFT | units | for 50% | for 80% | top 1 | top 5 | participation ratio | negative |
+|---|---|---|---|---|---|---|---|
+| planes of R | 512 | **3** | **11** | 24.5% | 64.6% | 10.3 | 4% |
+| crosscoder latents | 6,562 | 5 | 22 | 23.5% | 52.5% | 15.8 | 8% |
+
+- **The geometry of R is at least as concentrated as the crosscoder's dictionary**: 3 planes carry half of the
+  rotation's damage, 11 carry 80%. The angle of a plane predicts its damage (r = 0.64).
+- The top plane (58°) is the opener: its strongest token is the first answer token, and it carries 47.5% of the
+  rotation's damage there. Planes 0, 5, 3 and 13 (22–64°) are opener planes too; plane 4 (34°) acts at sentence
+  ends inside the thought (".\n" before `Action:`).
+- The top latents sit in the top planes: 15268, 5288 and 15642 (the opener latents) have most of their energy in
+  plane 1, damage rank 0; 6920, 7509, 4992 and 8257 in plane 4, rank 1; 9245 and 12293 in plane 15, rank 8.
+  The two methods find the same directions.
+- So for SFT the crosscoder adds no localisation that R does not: R finds the damage directions, and finds them
+  more concentrated. What the crosscoder still adds is the readable unit (a latent with contexts) and H1.
+
+SDFT (first 300 of its 753 answers, since they are ~4.5× longer; its own R, mean angle 2.1°):
+
+| SDFT | units | for 50% | for 80% | top 1 | top 5 | participation ratio | negative |
+|---|---|---|---|---|---|---|---|
+| planes of R | 512 | 13 | 57 | 9.1% | 32.7% | 35.2 | 1.5% |
+| crosscoder latents (all 753) | 7,463 | 24 | 86 | 8.3% | 27.1% | 133.9 | 39.7% |
+
+- R's rotation carries 25.5% of SDFT's damage (26.8% on all items in §7). It is spread over ~4× more planes than
+  in SFT, with small angles (top planes 7–11°), and no opener plane: its strongest tokens are inside the
+  reasoning ("Thought", sentence ends).
+- The planes are still more concentrated than the latents, and they do not cancel (1.5% negative against 40%):
+  the crosscoder's cancelling contributions in SDFT look like an artifact of fitting a change it mostly does not
+  reconstruct (§9).
+
+## 9. What the crosscoder does not reconstruct (`reconstruction.yaml`, `reconstruction-sdft.yaml`)
+
+IG along the full change, split into the crosscoder's reconstructed change (recon_after − recon_before) and the
+rest, its dark matter (completeness 1.00).
+
+| | SFT | SDFT |
+|---|---|---|
+| answer tokens | 81,577 | 368,340 |
+| crosscoder FVU on the stream before the stage | 12.6% | 23.1% |
+| share of the change Δh it reconstructs | **70.1%** | **8.7%** |
+| cosine (Δh, reconstructed Δh) | 0.84 | 0.48 |
+| damage carried by the reconstructed change | 78.3% | 18.2% |
+| damage carried by the dark matter | **21.7%** | **81.8%** |
+| damage of the crosscoder's rotation / of R's rotation | 47.7% / 46.5% | 15.6% / 26.4% |
+
+- **This resolves the SDFT disagreement.** The crosscoder sees most of SFT's change but almost none of SDFT's:
+  91% of SDFT's change of the stream, and 82% of its damage, is outside what it reconstructs. Its 15.6% rotation
+  share for SDFT is a lower bound set by its blindness, not a measurement; R (26.4%), which works on the raw
+  stream, is the number to report.
+- It also fits Engels et al.'s dark matter: the crosscoder's error is larger on SDFT's text (its reasoning answers
+  are further from the crosscoder's training mix) and the small, diffuse change SDFT makes falls under it.
+- For SFT the dark matter carries a fifth of the damage, so the SFT numbers of the crosscoder hold, with that margin.
+
 ## What changes in the essay
 
 1. Report the IG split (≈ half of the damage is the rotation, both methods) instead of, or next to, 17% / 76%.
@@ -144,4 +203,9 @@ reasoning: 367,587 answer tokens). Its R explains 35.4% of the change (SFT: 62.3
 3. Say that the KL meter over-weights the opener: half of the KL, a third of the accuracy.
 4. State the limitation: the stop forgetting lives after layer 22 (blocks 25–28); a layer 25–27 analysis is the
    next step, and the natural place for a `rotdir`-style penalty on the stop decision.
-5. The damage is carried by very few latents (5 → 50%), which makes a latent-level penalty a cheap candidate.
+5. The damage is carried by very few directions (5 latents or 3 planes of R → 50%), which makes a direction-level
+   penalty a cheap candidate.
+6. Make R (activations, no dictionary) the main method: it agrees with the crosscoder on SFT, localises the damage
+   in even fewer units (§8), and stays valid on SDFT, where the crosscoder reconstructs only 8.7% of the change and
+   misses 82% of the damage (§9). Keep the crosscoder as the interpretive lens (readable latents, H1), and report
+   its dark-matter share next to every crosscoder number.

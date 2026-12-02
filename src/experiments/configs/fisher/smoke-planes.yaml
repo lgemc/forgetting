@@ -1,0 +1,9 @@
+# Test 8: the damage of the full change attributed to each rotation plane of R (real Schur form, 512 planes),
+# with IG along the full change and along R's rotation alone; same concentration yardstick as the latents run.
+test: planes
+method: sft
+limit: 3
+append_eos: true
+seed: 0
+steps: 6
+top: 30

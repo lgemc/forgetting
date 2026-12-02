@@ -299,6 +299,133 @@ def run_layers(s, cfg, out):
     return summary
 
 
+def concentration(c):
+    c = np.asarray(c, dtype=float)
+    pos = np.sort(c[c > 0])[::-1]
+    cum = np.cumsum(pos) / c.sum()
+    return {"units": int(len(c)), "for_50pct": int(np.searchsorted(cum, 0.5) + 1),
+            "for_80pct": int(np.searchsorted(cum, 0.8) + 1),
+            "top1_share": float(pos[0] / c.sum()), "top5_share": float(pos[:5].sum() / c.sum()),
+            "participation_ratio": float(np.abs(c).sum() ** 2 / (c ** 2).sum()),
+            "negative_share": float(-c[c < 0].sum() / c.sum())}
+
+
+def run_planes(s, cfg, R, out):
+    """IG of KL(before || patched) along the full change, attributed to each rotation plane of R (real Schur form),
+    and along R's rotation alone; compared with the per-latent concentration of `latents/`"""
+    Q, T, blocks = fisher.rotation_planes(R["R"])
+    Q, T = Q.cuda(), T.cuda()
+    owner = torch.zeros(Q.shape[0], dtype=torch.long, device="cuda")
+    for k, (start, size, _) in enumerate(blocks):
+        owner[start:start + size] = k
+    K = len(blocks)
+    c_full, c_solo, c_first = (torch.zeros(K, device="cuda") for _ in range(3))
+    best = {}
+    tot_full = tot_rotfull = 0.0
+    for n, it in enumerate(items(s, cfg)):
+        logp = fisher.base_logp(s, it)
+        P = fisher.patches(s, it, R["R"].cuda(), R["mean_shift"])
+        gF = fisher.integrated(s, it, logp, P["full"], cfg["steps"])
+        gR = fisher.integrated(s, it, logp, P["R_rot"], cfg["steps"])
+        z = it["hb"] @ Q
+        dz = z @ T - z
+        per_full = torch.zeros(len(it["targets"]), K, device="cuda").index_add_(1, owner, (gF @ Q) * dz)
+        per_solo = torch.zeros(len(it["targets"]), K, device="cuda").index_add_(1, owner, (gR @ Q) * dz)
+        c_full += per_full.sum(0)
+        c_solo += per_solo.sum(0)
+        c_first += per_full[min(4, len(it["targets"]) - 1)]
+        tot_full += float((gF * P["full"]).sum())
+        tot_rotfull += float((gF * P["R_rot"]).sum())
+        top = per_full.max(0)
+        for k in torch.argsort(top.values, descending=True)[:20].tolist():
+            val = float(top.values[k])
+            if k not in best or val > best[k][0]:
+                t = int(top.indices[k])
+                p_ = int(it["pos"][t])
+                best[k] = (val, it["targets"][t], it["ids"][0, max(0, p_ - 12): p_ + 1].tolist())
+        if n % 50 == 0:
+            log(f"item {n}")
+    cf = c_full.cpu().numpy()
+    angles = np.array([b[2] for b in blocks])
+    order = np.argsort(cf)[::-1]
+    tok = s.tokenizer
+    top = []
+    for k in order[: cfg["top"]]:
+        w = best.get(int(k))
+        top.append({"plane": int(k), "angle_deg": float(angles[k]), "share_of_rotation_in_full": float(cf[k] / cf.sum()),
+                    "share_of_rotation_alone": float(c_solo[k] / c_solo.sum()),
+                    "share_first_token": float(c_first[k] / c_first.sum()),
+                    "context": tok.decode(w[2]) if w else None, "next": tok.decode([w[1]]) if w else None})
+    summary = {"planes": K, "rotation_share_of_full": tot_rotfull / tot_full,
+               "angle_mean": float(angles.mean()), "angle_damage_corr": float(np.corrcoef(angles, cf)[0, 1]),
+               "planes_concentration": concentration(cf), "planes_concentration_alone": concentration(c_solo.cpu().numpy()),
+               "top": top}
+    # the same yardstick on the crosscoder's latents (from the latents run), and where the top latents' turns sit
+    lat_path = ROOT / "artifacts" / "fisher" / ("latents" if cfg["method"] == "sft" else f"latents-{cfg['method']}") / "c_full.npy"
+    if lat_path.exists():
+        cl = np.load(lat_path)
+        summary["latents_concentration"] = concentration(cl[cl != 0])
+        rank = {int(k): r for r, k in enumerate(order)}
+        match = []
+        for j in np.argsort(cl)[::-1][:10]:
+            u = torch.nn.functional.normalize(s.perp[int(j)], dim=0)
+            energy = torch.zeros(K, device="cuda").index_add_(0, owner, (u @ Q) ** 2)
+            kbest = int(energy.argmax())
+            match.append({"latent": int(j), "latent_share": float(cl[j] / cl.sum()), "best_plane": kbest,
+                          "energy_in_best_plane": float(energy[kbest]), "best_plane_damage_rank": rank[kbest],
+                          "energy_in_top10_damage_planes": float(energy[torch.as_tensor(order[:10].copy(), device="cuda")].sum())})
+        summary["top_latents_in_planes"] = match
+    np.save(out / "c_planes.npy", cf)
+    return summary
+
+
+def run_reconstruction(s, cfg, R, out):
+    """How much of the stage's change of the stream the crosscoder reconstructs, and how much of the damage lives in
+    what it does not (the dark matter), with IG along the full change"""
+    acc = {k: 0.0 for k in ["err_b", "ss_b", "err_a", "ss_a", "dh_err", "dh_ss", "dh_cc_ss", "dh_dot"]}
+    s1b = s2b = None
+    ntok = 0
+    ig = {k: 0.0 for k in ["full", "cc_explained", "dark", "cc_rot", "R_rot"]}
+    for n, it in enumerate(fisher_items_recon(s, cfg)):
+        e_b = it["stream_b"] - it["recon_b"]
+        e_a = it["stream_a"] - it["recon_a"]
+        dh_true = it["stream_a"] - it["stream_b"]
+        dh_cc = it["recon_a"] - it["recon_b"]
+        acc["err_b"] += float((e_b ** 2).sum()); acc["err_a"] += float((e_a ** 2).sum())
+        acc["ss_b"] += float((it["stream_b"] ** 2).sum()); acc["ss_a"] += float((it["stream_a"] ** 2).sum())
+        s1b = it["stream_b"].sum(0) if s1b is None else s1b + it["stream_b"].sum(0)
+        ntok += len(it["targets"])
+        acc["dh_err"] += float(((dh_true - dh_cc) ** 2).sum()); acc["dh_ss"] += float((dh_true ** 2).sum())
+        acc["dh_cc_ss"] += float((dh_cc ** 2).sum()); acc["dh_dot"] += float((dh_true * dh_cc).sum())
+        logp = fisher.base_logp(s, it)
+        P = fisher.patches(s, it, R["R"].cuda(), R["mean_shift"])
+        gF = fisher.integrated(s, it, logp, P["full"], cfg["steps"])
+        dark = P["full"] - dh_cc
+        for k, v in [("full", P["full"]), ("cc_explained", dh_cc), ("dark", dark), ("cc_rot", P["cc_rot"]),
+                     ("R_rot", P["R_rot"])]:
+            ig[k] += float((gF * v).sum())
+        if n % 50 == 0:
+            log(f"item {n}")
+    mean_sq = float((s1b / ntok).pow(2).sum()) * ntok
+    summary = {"tokens": ntok,
+               "fvu_before": acc["err_b"] / (acc["ss_b"] - mean_sq), "rel_err_before": acc["err_b"] / acc["ss_b"],
+               "rel_err_after": acc["err_a"] / acc["ss_a"],
+               "change_explained": 1 - acc["dh_err"] / acc["dh_ss"],
+               "change_cosine": acc["dh_dot"] / np.sqrt(acc["dh_ss"] * acc["dh_cc_ss"]),
+               "change_norm_ratio": float(np.sqrt(acc["dh_cc_ss"] / acc["dh_ss"])),
+               "ig_completeness": (ig["cc_explained"] + ig["dark"]) / ig["full"],
+               "damage_share": {k: v / ig["full"] for k, v in ig.items()}}
+    return summary
+
+
+def fisher_items_recon(s, cfg):
+    for i, row in enumerate(fisher.answers(s, cfg["method"], cfg.get("limit"), cfg.get("append_eos", True))):
+        it = fisher.item_streams(s, row, with_reconstruction=True)
+        if it is not None:
+            it["index"] = i
+            yield it
+
+
 def run_prefill(cfg, out):
     """Greedy tool use eval with the answer forced to start with a given text (after the empty think block)"""
     from vllm import LLM, SamplingParams
@@ -369,6 +496,10 @@ def main(path):
         summary = run_quadratic(s, cfg, R, out)
     elif cfg["test"] == "spectrum":
         summary = run_spectrum(s, cfg, R, out)
+    elif cfg["test"] == "planes":
+        summary = run_planes(s, cfg, R, out)
+    elif cfg["test"] == "reconstruction":
+        summary = run_reconstruction(s, cfg, R, out)
     elif cfg["test"] == "layers":
         summary = run_layers(s, cfg, out)
     elif cfg["test"] == "latents":
