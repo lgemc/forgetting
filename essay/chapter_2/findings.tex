@@ -15,7 +15,7 @@ A latent fires on a task when it is active on more than 0.1\% of the tokens of t
 latents are the ones which fire on both:
 
 \begin{center}
-\begin{tabular}{lrr}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lrr}
     \hline
     Task & Latents which fire on it & Of those, cross-task \\
     \hline
@@ -23,7 +23,7 @@ latents are the ones which fire on both:
     Science & 3,433 (60.5\%) & 79.1\% \\
     Both (cross-task) & 2,714 (47.8\%) & -- \\
     \hline
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 So the overlap is large: two thirds of the latents of tool use are also used by science, and this is the set
@@ -44,7 +44,7 @@ between its decoders is below 0.9, SFT bends many more latents than SDFT (Figure
 \end{tabular}
 \end{center}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.8\linewidth]{figures/cosine_to_base.png}
 \caption{Share of latents whose decoder turned at least this far from the base, on our tool use split. The dotted line is the 0.9 threshold.}
@@ -93,8 +93,18 @@ over the answers of the previous model:
 \end{tabular}
 \end{center}
 
-The rotation does track the forgetting, and when it is measured with the metric of the output (how sensitive the
-logits are to each direction), it reaches 0.74 for SFT. But, as we expected, it does not beat the KL.
+The three last rows measure the change at the layer 22 in different ways. The \textbf{raw change} is the norm of the
+change of the stream, $\|h^{(2)} - h^{(1)}\| / \|h^{(1)}\|$, without the crosscoder. The \textbf{plain cosine} is the
+angle each active latent turns, weighted by its activation, $\sum_j f_j \big(1 - \cos(d_j^{(1)}, d_j^{(2)})\big) / \sum_j f_j$,
+so a turn counts the same whatever its direction. The \textbf{output metric} measures the rotation by its effect on
+the output instead: we build the vector of the rotation, $v_\perp = \sum_j f_j \Delta d_j^{\perp}$, where
+$\Delta d_j^{\perp}$ is the part of the change of the decoder which is perpendicular to its previous direction, add
+it to the stream of the previous model at the layer 22 on the answer tokens, run the rest of that model, and take
+$\mathrm{KL}(\text{previous} \,\|\, \text{patched})$. To second order this KL is $\tfrac{1}{2} v_\perp^\top G\, v_\perp$,
+with $G$ the Fisher information of the output seen from the layer 22, so the directions the following blocks ignore
+count almost nothing, and the ones the logits are sensitive to count a lot.
+
+The rotation does track the forgetting, and when it is measured with the metric of the output, it reaches 0.74 for SFT. But, as we expected, it does not beat the KL.
 This supports H2 in its weak form, which is the one we set.
 
 There is also a caveat: none of these measures predicts which items go from right to wrong (AUC around 0.5 to 0.6).
@@ -122,16 +132,16 @@ changed. The KL falls to 24\%, so removing the rotation recovers 76\%. The direc
 alone produces only 17\% of the KL, and a random perpendicular vector of the same size per latent produces only 2\%,
 so what damages the model is how the rotation lines up with the rest of the change, not its size. On our first runs (original split) the same test recovered between 62\% and 67\% of the drop of log probability.
 
-\begin{figure}[H]
+\begin{figure*}[tbp]
 \centering
-\resizebox{\linewidth}{!}{\input{figures/rotate_back_diagram.tex}}
+\resizebox{0.85\linewidth}{!}{\input{figures/rotate_back_diagram.tex}}
 \caption{Rotating back. (a) For each latent, the change of its write over the science stage, from the tool use model to the science model, is split into a
 part along its previous direction (parallel) and a perpendicular part $\Delta d_j^{\perp}$, the vector that turns the
 latent by the angle $\alpha_j$ (the rotation). (b) The change of the layer 22 is patched into the tool use model, and we
 compare the KL over tool use of the full change ($\Delta h$) against $\Delta h - \Delta^{\perp}$, $\Delta^{\perp}$
 alone, and a random perpendicular vector of the same size.}
 \label{fig:rotate_back}
-\end{figure}
+\end{figure*}
 
 \textbf{A worked example.} To see every step of the test, take a toy stream with only 3 dimensions and only 2
 cross-task latents. The real test does the same with a stream of 1,024 dimensions and 5,676 latents.
@@ -168,10 +178,10 @@ cross-task latents. The real test does the same with a stream of 1,024 dimension
 
     \item \textbf{The parallel part.} The projection of the change on the previous direction,
     $(\Delta d_j \cdot u_j)\, u_j$. It only makes the write longer or shorter, it does not turn it:
-    \[
-        \Delta d_1^{\parallel} = 0.2 \cdot (1,0,0) = (0.2,\ 0,\ 0), \qquad
+    \begin{gather*}
+        \Delta d_1^{\parallel} = 0.2 \cdot (1,0,0) = (0.2,\ 0,\ 0), \\
         \Delta d_2^{\parallel} = -0.2 \cdot (0,0,1) = (0,\ 0,\ -0.2).
-    \]
+    \end{gather*}
 
     \item \textbf{The perpendicular part.} What is left, $\Delta d_j^{\perp} = \Delta d_j - \Delta d_j^{\parallel}$:
     \[
@@ -209,7 +219,8 @@ cross-task latents. The real test does the same with a stream of 1,024 dimension
         \text{full change:} \quad & \Delta h = (0.5,\ 0.8,\ 0.2) \\
         \text{full change minus the rotation:} \quad & \Delta h - \Delta^{\perp} = (0.5,\ 0.1,\ 0.2) \\
         \text{only the rotation:} \quad & \Delta^{\perp} = (0,\ 0.7,\ 0) \\
-        \text{a random } \Delta^{\perp} \text{ of the same size:} \quad & 2 \cdot (0,\ 0.3,\ 0.4) + 0.5 \cdot (0.36,\ 0.48,\ 0) \\
+        \text{a random } \Delta^{\perp} \text{ of the same size:} \quad & 2 \cdot (0,\ 0.3,\ 0.4) \\
+        & + 0.5 \cdot (0.36,\ 0.48,\ 0) \\
         & = (0.18,\ 0.84,\ 0.8)
     \end{align*}
     For the random one, each latent gets a random vector which is also perpendicular to its old direction and has the
@@ -233,15 +244,15 @@ it into the weights of the following blocks (Figure~\ref{fig:artifact}). Applied
 reproduces 64\% of the forgetting of SFT, but only 19\% of the learning of science. So the rotation is almost a
 pure direction of damage, separated from the learning.
 
-\begin{figure}[H]
+\begin{figure*}[tbp]
 \centering
-\resizebox{0.95\linewidth}{!}{\input{figures/rotation_artifact_diagram.tex}}
+\resizebox{0.8\linewidth}{!}{\input{figures/rotation_artifact_diagram.tex}}
 \caption{The rotation as an artifact. A single orthogonal matrix $R$ is fitted between the layer 22 streams of the
 tool use model and the science model, and folded into the weights of the following blocks. Applied forward to the tool use model it
 reproduces most of the forgetting but little of the learning; applied backward to the science model it helps much less, because the
 blocks after the layer 22 of the science model were trained on the rotated stream.}
 \label{fig:artifact}
-\end{figure}
+\end{figure*}
 
 However, the effect is not symmetric: applying $R^{-1}$ to the science model only recovers 31\% of the forgetting
 and costs science, because the next layers of the science model already adapted to the rotated stream. Repairing after training
@@ -279,7 +290,7 @@ layer 22 change in any way except that one (Figure~\ref{fig:rotdir}). Step by st
 Everything of the change which does not follow the damage directions has no penalty, and that is where the science is
 learned.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \resizebox{0.8\linewidth}{!}{\input{figures/rotdir_diagram.tex}}
 \caption{The \texttt{rotdir} penalty at layer 22 during the science stage, drawn for one token. The change of its
@@ -290,7 +301,7 @@ part, since $R$ explains only 8\% of the change over science.}
 \end{figure}
 
 \begin{center}
-\begin{tabular}{lrr}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lrr}
     \hline
     Method & Science & Tool use change \\
     \hline
@@ -300,7 +311,7 @@ part, since $R$ explains only 8\% of the change over science.}
     SFT, 30\% warmup + \texttt{rotdir} & 58.8\% & $-3.7$ \\
     SDFT & 57.4\% & $+1.3$ \\
     \hline
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 The first four rows are the mean of the seeds 42 and 43, SDFT is only the seed 42, and the change of tool use is in points of accuracy over

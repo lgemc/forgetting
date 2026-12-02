@@ -4,7 +4,7 @@ All the results below are over our tool use split. Both methods learn science al
 60.2\% (SFT) and 57.4\% (SDFT), but on tool use, the task learned first, SFT ends 4.8 points below the base model,
 while SDFT ends above it (Figure~\ref{fig:accuracy}).
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/accuracy.png}
 \caption{Accuracy along the sequence, on our tool use split, seed 42. The light dot is the science stage of SFT
@@ -15,7 +15,7 @@ repeated with the seed 43, from the same tool use model.}
 The paired test over the science stage confirms that it is SFT the one which forgets:
 
 \begin{center}
-\begin{tabular}{llrrrr}
+\resizebox{\columnwidth}{!}{\begin{tabular}{llrrrr}
     \hline
     Method & Seed & Newly wrong & Newly right & Net (points) & $p$ \\
     \hline
@@ -23,7 +23,7 @@ The paired test over the science stage confirms that it is SFT the one which for
     SFT & 42 & 109 & 18 & $\mathbf{-12.1}$ & $\mathbf{< 0.001}$ \\
     SFT & 43 & 112 & 15 & $\mathbf{-12.9}$ & $\mathbf{< 0.001}$ \\
     \hline
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 Note the SFT model after tool use drops to 3.2\% on science. This is a format collapse and not lost knowledge:

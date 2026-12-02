@@ -18,7 +18,7 @@ Figure~\ref{fig:crosscoder} shows the idea. In our case the crosscoder reads fiv
 model, and the SFT and SDFT models after each of the two stages. Drawing all of them would be hard to read, so the
 figure shows only the first and the last one, and the dots stand for the other three, which work in the same way.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/crosscoder_diagram.tex}}
 \caption{The crosscoder. The residual streams $h^{(m)}$ of all the models go through a single shared encoder, and
@@ -35,7 +35,8 @@ what the latent writes. With this we can classify the change of each latent in t
 \begin{itemize}
     \item \textbf{Created or deleted}: the decoder norm of the latent is close to zero in one of the models.
     \item \textbf{Scaled}: the latent writes in the same direction, but with a different norm.
-    \item \textbf{Rotated}: the latent writes in a different direction, $\cos(d_j^{(1)}, d_j^{(2)}) < 1$.
+    \item \textbf{Rotated}: the latent writes in a different direction,
+    \[ \cos(d_j^{(1)}, d_j^{(2)}) < 1. \]
 \end{itemize}
 
 We will call \textbf{cross-task latents} the ones which fire on both tasks, the old one $D_1$ and the new one $D_2$,

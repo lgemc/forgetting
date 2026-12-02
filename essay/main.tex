@@ -1,26 +1,59 @@
-\documentclass{article}
+%% ACM conference proceedings (primary article) format, acmart class.
+%% Template: https://www.overleaf.com/latex/templates/acm-conference-proceedings-primary-article-template/wbvnghjbzwpc
+%% `nonacm` drops the ACM copyright block, conference footer and reference format,
+%% since this is not a submission. Remove it (and fill the rights/conference
+%% fields below) if it is ever submitted to an ACM venue.
+\documentclass[sigconf,nonacm,natbib=false]{acmart}
 
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{graphicx}
 \usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{positioning,shapes.geometric,arrows.meta,calc}
-\usepackage[backend=biber, style=authoryear]{biblatex}
-\addbibresource{references.bib}
-\author{Luis Gerardo Manrique Cardona}
 
-\title{An essay about the catastrophical forgetting from a mechanistic point of view}
+%% Two narrow columns: shrink verbatim blocks and allow a bit more stretch
+%% so long tokens do not stick out of the column.
+\makeatletter
+\g@addto@macro\@verbatim{\footnotesize}
+\makeatother
+\setlength{\emergencystretch}{1.5em}
+
+\usepackage[backend=biber, style=acmauthoryear]{biblatex}
+\addbibresource{references.bib}
+
+%% Rights and conference metadata, only used without `nonacm`.
+\setcopyright{none}
+% \acmConference[Conference acronym 'XX]{Conference title}{Month Day--Day, Year}{City, Country}
+% \acmDOI{XXXXXXX.XXXXXXX}
+% \acmISBN{978-1-4503-XXXX-X/2018/06}
+
 \begin{document}
 
-\maketitle{}
+\title{An essay about the catastrophical forgetting from a mechanistic point of view}
 
-\include{introduccion.tex}
-\include{state_of_the_art.tex}
+\author{Luis Gerardo Manrique Cardona}
 
-\include{chapter_1.tex}
-\include{chapter_2.tex}
-\include{appendix_batchtopk.tex}
+\begin{abstract}
+We study the forgetting produced by a domain adaptation from a mechanistic point of view. Using Qwen3-0.6B,
+we train a sequence of two tasks, tool use and then science, with supervised fine tune (SFT) and with self
+distill learning (SDFT). Both methods learn science almost equally, but only SFT forgets tool use. A crosscoder
+trained over the checkpoints shows that no latent is created or deleted: the forgetting comes with the
+\textbf{rotation} of the cross-task latents, and SFT rotates about four times more than SDFT. The rotation tracks
+the forgetting item by item, although the KL remains the best predictor. Applied alone, the rotation reproduces
+most of the forgetting, and penalizing only that direction during training reduces the forgetting at no cost of
+science. The KL tells us how much the model will forget, while the rotation tells us where.
+\end{abstract}
 
-\printbibliography{}
+\keywords{catastrophic forgetting, mechanistic interpretability, crosscoders, self distillation, fine tuning}
+
+\maketitle
+
+\input{introduccion}
+\input{state_of_the_art}
+
+\input{chapter_1}
+\input{chapter_2}
+
+\printbibliography
+
+\input{appendix_batchtopk}
+
 \end{document}

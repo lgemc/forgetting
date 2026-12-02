@@ -7,10 +7,10 @@ the fine tuned model and the previous one, and not how far the weights move.
 Given the previous model $\theta_1$ and the model after the science stage $\theta_2$, for a context $c_t$ of the old task
 we can define the per token KL as:
 
-\[
-K(c_t) = KL\big(\pi_{\theta_1}(\cdot \mid c_t) \,\|\, \pi_{\theta_2}(\cdot \mid c_t)\big)
-= \sum_{v \in \mathcal{V}} \pi_{\theta_1}(v \mid c_t) \log \frac{\pi_{\theta_1}(v \mid c_t)}{\pi_{\theta_2}(v \mid c_t)}
-\]
+\begin{align*}
+K(c_t) &= KL\big(\pi_{\theta_1}(\cdot \mid c_t) \,\|\, \pi_{\theta_2}(\cdot \mid c_t)\big) \\
+&= \sum_{v \in \mathcal{V}} \pi_{\theta_1}(v \mid c_t) \log \frac{\pi_{\theta_1}(v \mid c_t)}{\pi_{\theta_2}(v \mid c_t)}
+\end{align*}
 
 where $\mathcal{V}$ is the vocabulary of the model, and $c_t = (x, y_{<t})$ is the prompt $x$ of the old task
 followed by the first $t-1$ tokens of the answer $y$ of the previous model. The KL of a whole answer
