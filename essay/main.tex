@@ -1,7 +1,11 @@
 \documentclass{article}
 
+\usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{graphicx}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,calc}
 \usepackage[backend=biber, style=authoryear]{biblatex}
 \addbibresource{references.bib}
 \author{Luis Gerardo Manrique Cardona}
@@ -16,6 +20,7 @@
 
 \include{chapter_1.tex}
 \include{chapter_2.tex}
+\include{appendix_batchtopk.tex}
 
 \printbibliography{}
 \end{document}

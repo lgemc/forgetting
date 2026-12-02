@@ -16,8 +16,9 @@ where $\mathcal{V}$ is the vocabulary of the model, and $c_t = (x, y_{<t})$ is t
 followed by the first $t-1$ tokens of the answer $y$ of the previous model. The KL of a whole answer
 of $T$ tokens is the mean over its tokens, $K(x, y) = \frac{1}{T} \sum_{t=1}^{T} K(c_t)$.
 
-On our models this holds: on the tool use prompts, the KL of SFT is about 4 times the one of SDFT,
-while the weights of SFT moved only about 1.5 times more.
+On our models this holds: on the tool use prompts, the mean KL over the science stage is 0.173 nats per token
+for SFT and 0.037 for SDFT, about 4.6 times more, while on our first runs (original split) the weights of SFT moved
+only about 1.5 times more than the ones of SDFT.
 
 Even more, when the previous model is confident about its own answer, the drop of log probability over its answer
 and the KL are almost the same quantity, token by token. This means the KL does not only predict the forgetting,

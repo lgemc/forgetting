@@ -1,8 +1,11 @@
-\subsection{Shared latents and rotations}
+\subsection{Cross-task latents and rotations}
 
 To find those components we will use a crosscoder \cite{Sparse_Crosscoder_Lindse_2024}, a sparse dictionary which
 reads the activations of several models at the same site, with one encoder shared by all the models and one decoder
-per model.
+per model. Instead of the L1 penalty of the original crosscoder, ours is trained with BatchTopK
+\cite{BatchTopK_Bussma_2024}, following \cite{Overcoming_Spar_Minder_2025}, who show that under L1 most of the latents
+which look exclusive of a fine tuned model are artifacts of the training. Appendix~\ref{app:batchtopk} explains what
+BatchTopK is and why we use it.
 
 Given the residual stream $h^{(m)}$ of the model $m$ at some layer, the crosscoder computes a single sparse code
 $f_j \geq 0$ for each latent $j$, and reconstructs each model with its own decoder vectors $d_j^{(m)}$:
@@ -10,6 +13,21 @@ $f_j \geq 0$ for each latent $j$, and reconstructs each model with its own decod
 \[
 h^{(m)} \approx \sum_j f_j \, d_j^{(m)}
 \]
+
+Figure~\ref{fig:crosscoder} shows the idea. In our case the crosscoder reads five models at the same time: the base
+model, and the SFT and SDFT models after each of the two stages. Drawing all of them would be hard to read, so the
+figure shows only the first and the last one, and the dots stand for the other three, which work in the same way.
+
+\begin{figure}[h]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/crosscoder_diagram.tex}}
+\caption{The crosscoder. The residual streams $h^{(m)}$ of all the models go through a single shared encoder, and
+BatchTopK keeps only the $k$ largest values, so we get one sparse code $f$ for all of them. Each model then has its own
+decoder $W^{(m)}_{\mathrm{dec}}$, which rebuilds its stream $\hat h^{(m)}$ from that same code. Here $m$ goes from 1
+to 5, and only two models are drawn. The column $d_j^{(m)}$ of the decoder is what latent $j$ writes in model $m$, and
+the angle between these columns is the rotation we measure.}
+\label{fig:crosscoder}
+\end{figure}
 
 Since the code is shared, a latent $j$ means the same in every model, and what can change between models is only
 what the latent writes. With this we can classify the change of each latent in three kinds:
@@ -20,11 +38,11 @@ what the latent writes. With this we can classify the change of each latent in t
     \item \textbf{Rotated}: the latent writes in a different direction, $\cos(d_j^{(1)}, d_j^{(2)}) < 1$.
 \end{itemize}
 
-We will call \textbf{shared latents} the ones which fire on both tasks, the old one $D_1$ and the new one $D_2$,
+We will call \textbf{cross-task latents} the ones which fire on both tasks, the old one $D_1$ and the new one $D_2$,
 and we will measure the rotation of a model $\theta_2$ against $\theta_1$ over the old task as:
 
 \[
 R = \sum_{j \in \mathcal{S}} w_j \, \big(1 - \cos(d_j^{(1)}, d_j^{(2)})\big), \quad w_j = \mathbb{E}_{D_1}[f_j]
 \]
 
-where $\mathcal{S}$ is the set of shared latents, so a rotation counts more when the latent is used more by the old task.
+where $\mathcal{S}$ is the set of cross-task latents, so a rotation counts more when the latent is used more by the old task.

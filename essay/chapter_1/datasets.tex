@@ -1,17 +1,37 @@
 \subsubsection{Datasets}
 
-We use the same splits released with \cite{Self_Distillati_Shenfe_2026}:
+For science we use the split released with \cite{Self_Distillati_Shenfe_2026}, but for tool use
+\textbf{our split is different from the original one}:
 
 \begin{center}
-\begin{tabular}{lrr}
+\begin{tabular}{lrrr}
     \hline
-    Dataset & Train & Eval \\
+    Dataset & Train & Eval & APIs in eval \\
     \hline
-    Tool use & 4046 & 97 \\
-    Science & 2674 & 507 \\
+    Tool use, original split & 4046 & 97 & 10 \\
+    Tool use, our split & 3354 & 753 & 79 \\
+    Science & 2674 & 507 & -- \\
     \hline
 \end{tabular}
 \end{center}
+
+The original tool use eval has only 97 questions, and they come from only 10 APIs, about 10 questions each.
+The questions of the same API share its documentation and its failure modes, so the 97 questions are closer to
+10 independent observations than to 97, and a test question by question overstates the evidence.
+
+To build our split, we move 70 whole APIs from train to eval, drawn at random but keeping the same mix of small and
+large APIs (stratified by the number of questions per API). This way:
+
+\begin{itemize}
+    \item Train and eval still share no API, as in the original split, so the eval measures the use of
+    \textbf{unseen tools}.
+    \item The original 97 questions are kept inside the eval, so every number can still be reported on the
+    subset used by \cite{Self_Distillati_Shenfe_2026}.
+    \item A moved question is kept only if its own demonstration is scored as correct by the evaluation rule.
+    This drops 36 questions, almost all of them with a nested JSON input that the rule cannot parse.
+\end{itemize}
+
+The result is an eval of 753 questions over 79 APIs, with between 2 and 20 questions per API.
 
 \textbf{Tool use.} The prompt contains the documentation of an API and a user instruction, and the demonstration
 is a short thought followed by the tool call:
@@ -37,4 +57,28 @@ Demonstration:
         to the original volume ... 25.0 mL / 0.1 mL = 250
         </reasoning>
         <answer>D</answer>
+\end{verbatim}
+
+\textbf{General text.} Besides the two tasks, we use WikiText-103 \cite{Pointer_Sentine_Merity_2016}, a corpus of
+about 100M tokens extracted from good and featured articles of Wikipedia. None of the models is trained on it,
+and it has nothing to do with tool use or science, so it plays the role of \textbf{neutral text}, the text where
+we do not expect any of the fine tunes to change the model. We do not use it for training the models, only for
+reading them:
+
+\begin{itemize}
+    \item To train the crosscoder of chapter 2, half of its positions come from WikiText-103 and the other half
+    from the demonstrations of both tasks, so the dictionary learns the general features of the model and not only
+    the ones of the tasks.
+    \item As a control, each latent of the crosscoder is labelled by the text it fires the most on: WikiText,
+    tool use or science. If a fine tune changes the latents of general text, the change is not specific of the task.
+\end{itemize}
+
+An example of a WikiText-103 passage:
+
+\begin{verbatim}
+... commonly referred to as Valkyria Chronicles III outside
+Japan , is a tactical role @-@ playing video game developed
+by Sega and Media.Vision for the PlayStation Portable .
+Released in January 2011 in Japan , it is the third game in
+the Valkyria series . ...
 \end{verbatim}

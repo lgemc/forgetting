@@ -1,0 +1,80 @@
+\appendix
+
+\section{BatchTopK crosscoders}
+\label{app:batchtopk}
+
+\subsection{What is BatchTopK}
+
+A sparse dictionary, as a sparse autoencoder or a crosscoder, must reconstruct the activations using only a few
+latents at a time. The original crosscoder \cite{Sparse_Crosscoder_Lindse_2024} gets this sparsity by adding an
+L1 penalty over the activations of the latents, weighted by the norm of their decoders:
+
+\[
+\mathcal{L}_{L1} = \sum_m \big\| h^{(m)} - \hat h^{(m)} \big\|^2 + \lambda \sum_j f_j \sum_m \big\| d_j^{(m)} \big\|
+\]
+
+TopK \cite{Scaling_and_Eva_Gao_2024} replaces the penalty by a hard rule: for each input, only the $k$ latents with the
+largest pre activation are kept, and the rest are set to zero. There is no sparsity term in the loss, only the
+reconstruction:
+
+\[
+f = \mathrm{TopK}_k\big(W_{enc}\, h + b_{enc}\big), \qquad \mathcal{L} = \sum_m \big\| h^{(m)} - \hat h^{(m)} \big\|^2
+\]
+
+BatchTopK \cite{BatchTopK_Bussma_2024} relaxes this rule to the whole batch: given a batch of $B$ inputs, it keeps the
+$k \cdot B$ largest pre activations of the batch, wherever they are. So $k$ latents are active per input on average,
+but an input which is harder to reconstruct can use more latents, and an easier one less.
+
+Since the selection depends on the batch, at inference time BatchTopK is replaced by a fixed threshold: a latent
+fires when its pre activation is over the smallest value that BatchTopK kept during training (estimated with a
+running mean), which gives about $k$ active latents per input without needing a batch.
+
+\subsection{Why we use it}
+
+For model diffing, the question we ask to the crosscoder is whether each latent is used by each model, and this is
+read from the norms of its decoders. \cite{Overcoming_Spar_Minder_2025} show that, under the L1 penalty, this reading
+is biased and most of the latents which look exclusive of the fine tuned model are artifacts:
+
+\begin{itemize}
+    \item \textbf{Complete shrinkage}: since the penalty charges the decoder norms, it is cheaper to push to zero the
+    decoder of a model which uses the latent only a little, so the latent looks exclusive of the other model.
+    \item \textbf{Latent decoupling}: a single concept is split into a shared latent plus an exclusive one,
+    so the exclusive one looks new when it is not.
+\end{itemize}
+
+BatchTopK charges a latent for being active, not for the norm of its decoders, so it removes the incentive behind the
+complete shrinkage. On our study this matters in two ways:
+
+\begin{itemize}
+    \item H1 claims that \textbf{no latent is created or deleted}. Under L1, the artifacts would push towards the
+    opposite answer, so a BatchTopK crosscoder makes the claim harder to get by accident.
+    \item The rotations are measured as the cosine between the decoders of a latent in two models, and a decoder
+    shrunk towards zero has an unreliable direction.
+\end{itemize}
+
+\subsection{Our configuration}
+
+Besides BatchTopK, our crosscoder uses two more pieces of later work:
+
+\begin{itemize}
+    \item \textbf{AuxK} \cite{Scaling_and_Eva_Gao_2024}: the latents which do not fire for a while are asked to
+    reconstruct the residual error with their own top pre activations, which keeps them from dying.
+    \item \textbf{Designated shared latents}: a part of the latents has a single decoder for every model, so they
+    absorb the variance common to all the models, and the rest of the dictionary is left for what differs.
+    These latents cannot rotate by construction, so they are left out of every count of bent latents.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{ll}
+    \hline
+    Setting & Value \\
+    \hline
+    Site & residual stream after the block 22 of 28 \\
+    Models & base, SDFT and SFT after each stage (5) \\
+    Latents & 16,384, of which 3,276 designated shared \\
+    $k$ & 64, and 64 for the designated shared latents \\
+    Data & 20M positions, half wikitext-103, half the training demonstrations \\
+    Optimizer & Adam, $2 \times 10^{-4}$, 4,882 steps of 4,096 rows \\
+    \hline
+\end{tabular}
+\end{center}

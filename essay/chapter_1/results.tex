@@ -1,12 +1,14 @@
 \subsection{Results after training}
 
-Both methods learn science equally, from 31.8\% to about 59\%, but on tool use, the task learned first,
-SFT ends 5 to 7 points below the base model while SDFT ends at the base level (Figure~\ref{fig:accuracy}).
+All the results below are over our tool use split. Both methods learn science almost equally, from 31.8\% to
+60.2\% (SFT) and 57.4\% (SDFT), but on tool use, the task learned first, SFT ends 4.8 points below the base model,
+while SDFT ends above it (Figure~\ref{fig:accuracy}).
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=\linewidth]{figures/accuracy.png}
-\caption{Accuracy along the sequence. Lines are the mean of two seeds, dots are the seeds.}
+\caption{Accuracy along the sequence, on our tool use split, seed 42. The light dot is the science stage of SFT
+repeated with the seed 43, from the same tool use model.}
 \label{fig:accuracy}
 \end{figure}
 
@@ -15,16 +17,20 @@ The paired test over the science stage confirms that it is SFT the one which for
 \begin{center}
 \begin{tabular}{llrrrr}
     \hline
-    Method & Seed & Newly wrong & Newly right & Net & $p$ \\
+    Method & Seed & Newly wrong & Newly right & Net (points) & $p$ \\
     \hline
-    SDFT & 42 & 5 & 3 & $-2$ & 0.73 \\
-    SDFT & 43 & 5 & 5 & 0 & 1.00 \\
-    SFT & 42 & 13 & 3 & $\mathbf{-10}$ & \textbf{0.021} \\
-    SFT & 43 & 16 & 3 & $\mathbf{-13}$ & \textbf{0.004} \\
+    SDFT & 42 & 42 & 52 & $+1.3$ & 0.35 \\
+    SFT & 42 & 109 & 18 & $\mathbf{-12.1}$ & $\mathbf{< 0.001}$ \\
+    SFT & 43 & 112 & 15 & $\mathbf{-12.9}$ & $\mathbf{< 0.001}$ \\
     \hline
 \end{tabular}
 \end{center}
 
-Note the SFT model after tool use drops to 6.9\% on science. This is a format collapse and not lost knowledge:
-it answers the science questions in the tool use style (\textit{I need to \ldots}) until it hits the length limit,
-and only 99 of 507 answers contain the \texttt{<answer>} tag. Among the ones that do, it is at the base level.
+Note the SFT model after tool use drops to 3.2\% on science. This is a format collapse and not lost knowledge:
+it answers the science questions in the tool use style (\textit{I need to \ldots}) and loops until it hits
+the length limit, so it gives an answer to only 1\% of the questions.
+
+\textbf{On the original split.} Our first runs used the original split, with 97 tool use questions and the seeds 42
+and 43 for both methods. There we already reproduced the claim of \cite{Self_Distillati_Shenfe_2026}: SFT lost 10 and
+13 questions over the science stage ($p = 0.021$ and $p = 0.004$), while SDFT lost 2 and 0 ($p = 0.73$ and $p = 1$).
+The new split gives the same conclusion, with an eval eight times bigger and a much smaller $p$.

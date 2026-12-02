@@ -1,0 +1,210 @@
+\subsection{Findings}
+
+All the measurements below are over the models of chapter 1, with a BatchTopK crosscoder \cite{BatchTopK_Bussma_2024}
+(Appendix~\ref{app:batchtopk}) over the residual stream
+after the block 22 of 28 (about 80\% of the depth), trained over the five checkpoints at the same time:
+the base model, and both methods after each stage. Unless said otherwise, the numbers are for the seed 42 and the
+models trained on our tool use split.
+
+\subsubsection{H1: the latents rotate, they are not created or deleted}
+
+None of the 9,687 live latents is exclusive of a model: all of them are used by the five checkpoints.
+The counts below are over the 5,676 of them which fire often, whose decoders left their random start in every
+model, and which are not designated shared (those have a single decoder for all the models, so they cannot rotate).
+A latent fires on a task when it is active on more than 0.1\% of the tokens of that task, and the cross-task
+latents are the ones which fire on both:
+
+\begin{center}
+\begin{tabular}{lrr}
+    \hline
+    Task & Latents which fire on it & Of those, cross-task \\
+    \hline
+    Tool use & 4,093 (72.1\%) & 66.3\% \\
+    Science & 3,433 (60.5\%) & 79.1\% \\
+    Both (cross-task) & 2,714 (47.8\%) & -- \\
+    \hline
+\end{tabular}
+\end{center}
+
+So the overlap is large: two thirds of the latents of tool use are also used by science, and this is the set
+where H1 expects the forgetting to happen.
+
+What changes between models is the direction of the decoders. Calling a latent \textbf{bent} when the cosine
+between its decoders is below 0.9, SFT bends many more latents than SDFT (Figure~\ref{fig:cosine}):
+
+\begin{center}
+\begin{tabular}{lrr}
+    \hline
+    Pair & SFT & SDFT \\
+    \hline
+    base $\rightarrow$ after tool use & 24.0\% & 4.6\% \\
+    base $\rightarrow$ after science & 34.2\% & 12.5\% \\
+    after tool use $\rightarrow$ after science & 24.3\% & 5.6\% \\
+    \hline
+\end{tabular}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/cosine_to_base.png}
+\caption{Share of latents whose decoder turned at least this far from the base, on our tool use split. The dotted line is the 0.9 threshold.}
+\label{fig:cosine}
+\end{figure}
+
+On the science stage, the one where SFT forgets, SFT bends about 4 times more latents than SDFT. Besides, the bent
+latents are the ones of the tasks: SFT bends 46\% of the latents which prefer tool use text and 60\% of the ones
+which prefer science, but only 4.5\% of the ones which prefer general text (WikiText). For SDFT the same shares are
+18\%, 22\% and 0.1\%.
+
+Every latent bent by SDFT is also bent by SFT, but not in the same direction: on the latents bent by both, the cosine
+between the SFT and SDFT decoders is 0.69 (median). So SDFT is not a shorter walk over the SFT path, there are some latents
+which are fragile for any fine tune, and SFT turns them further and in its own direction.
+
+Finally, on the trajectory described below, between 90\% and 98\% of the change of the decoders is direction
+and not norm. This supports H1:
+the forgetting is not about features which disappear, but about the same features writing in other direction.
+
+\subsubsection{The forgetting happens at the beginning}
+
+Repeating the science stage of SFT with 14 intermediate checkpoints (on our first runs, with the original split),
+and reading them with a crosscoder trained over the five checkpoints of those runs,
+we found that the forgetting is complete at the step 22 of 168, right at the end of the warmup, while science keeps
+improving until the end. At that step, 84\% of the rotation is already done.
+
+There is also a clear order on time: first moves the KL over science, then the rotation of the cross-task latents, and
+then the loss over tool use. This means that the forgetting is not the price of learning the whole new task,
+but of how the training starts.
+
+\subsubsection{H2: the rotation tracks the forgetting, but does not beat the KL}
+
+Item by item, over the 753 tool use prompts, we correlate (Spearman) each predictor with the drop of log probability
+over the answers of the previous model:
+
+\begin{center}
+\begin{tabular}{lrr}
+    \hline
+    Predictor & SFT & SDFT \\
+    \hline
+    KL & 0.96 & 0.84 \\
+    Rotation, measured with the output metric & 0.74 & 0.63 \\
+    Raw change of the layer 22 & 0.72 & 0.67 \\
+    Rotation, plain cosine & 0.53 & 0.46 \\
+    \hline
+\end{tabular}
+\end{center}
+
+The rotation does track the forgetting, and when it is measured with the metric of the output (how sensitive the
+logits are to each direction), it reaches 0.74 for SFT. But, as we expected, it does not beat the KL.
+This supports H2 in its weak form, which is the one we set.
+
+There is also a caveat: none of these measures predicts which items go from right to wrong (AUC around 0.5 to 0.6).
+About 7 of the 12 points of forgetting of SFT are the model \textbf{not stopping} after the tool call, it keeps
+calling tools until it hits the length limit. This depends mostly on a single token, the end of turn after
+\texttt{Action Input:}, which weighs very little in any mean over tokens. Here we will call it a
+\textbf{format forgetting}, against the \textbf{content forgetting} of choosing the wrong tool or arguments,
+which is about 5 points.
+
+\subsubsection{H3: the rotation causes the forgetting, and we can act on it}
+
+\textbf{Rotating back.} We take the tool use model and, at the layer 22, we add the change that SFT makes to
+its stream, $h^{\mathrm{SFT}} - h^{\mathrm{tool}}$, so the following blocks are still the ones of the tool use model.
+This patch gives a KL over tool use which we take as the reference. Then we remove from the change only its rotation:
+for each of the 5,676 latents of H1, the part of the change of its write which is perpendicular to its previous decoder
+direction (Figure~\ref{fig:rotate_back}). The KL falls to 24\%, so removing the rotation recovers 76\%. The direction
+is what matters: the rotation alone produces only 17\% of the KL, and a random perpendicular change of the same size
+per latent produces only 2\%, so what damages the model is how the rotation lines up with the rest of the change, not
+its size. On our first runs (original split) the same test recovered between 62\% and 67\% of the drop of log probability.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/rotate_back_diagram.tex}}
+\caption{Rotating back. (a) For each latent, the change of its write from the tool use model to SFT is split into a
+part along its previous direction (the norm) and a perpendicular part (the rotation). (b) The change of the layer 22
+is patched into the tool use model, and we compare the KL over tool use of the full change against the same change
+without the rotation, the rotation alone, and a random perpendicular change of the same size.}
+\label{fig:rotate_back}
+\end{figure}
+
+\textbf{The rotation as an artifact.} We can summarize the change of the layer 22 with a single rigid rotation $R$,
+the orthogonal matrix which best maps the stream of the tool use model into the one of SFT (Procrustes), and fold
+it into the weights of the following blocks (Figure~\ref{fig:artifact}). Applied to the tool use model, without any training, this rotation
+reproduces 64\% of the forgetting of SFT, but only 19\% of the learning of science. So the rotation is almost a
+pure direction of damage, separated from the learning.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.95\linewidth}{!}{\input{figures/rotation_artifact_diagram.tex}}
+\caption{The rotation as an artifact. A single orthogonal matrix $R$ is fitted between the layer 22 streams of the
+tool use model and SFT, and folded into the weights of the following blocks. Applied forward to the tool use model it
+reproduces most of the forgetting but little of the learning; applied backward to SFT it helps much less, because the
+blocks after the layer 22 of SFT were trained on the rotated stream.}
+\label{fig:artifact}
+\end{figure}
+
+However, the effect is not symmetric: applying $R^{-1}$ to the final SFT model only recovers 31\% of the forgetting
+and costs science, because the next layers of SFT already adapted to the rotated stream. Repairing after training
+does not beat a simple interpolation between the weights of both models.
+
+\textbf{Penalizing the rotation during training.} Since the rotation happens in the first steps, the natural place
+to act is during the training. We tried several regularization terms over the science stage of SFT, and only one
+works without losing science, \texttt{rotdir}, which penalizes only the component of the change of the layer which
+follows the damage direction $R$ (Figure~\ref{fig:rotdir}):
+
+\begin{figure}[H]
+\centering
+\resizebox{0.8\linewidth}{!}{\input{figures/rotdir_diagram.tex}}
+\caption{The \texttt{rotdir} penalty, at the layer 22 during the science stage. The change of the stream $h - h_0$
+against the frozen model before the stage is projected on the damage direction $v = h_0(R - I)$, and only that
+component is penalized. The rest of the change is free, and it is where most of the learning of science goes, since
+$R$ explains only 8\% of the change over science.}
+\label{fig:rotdir}
+\end{figure}
+
+\begin{center}
+\begin{tabular}{lrr}
+    \hline
+    Method & Science & Tool use change \\
+    \hline
+    SFT & 59.0\% & $-12.5$ \\
+    SFT, 30\% warmup & 59.7\% & $-5.0$ \\
+    SFT, 30\% warmup + anchor over 5 layers & 55.9\% & $-3.8$ \\
+    SFT, 30\% warmup + \texttt{rotdir} & 58.8\% & $-3.7$ \\
+    SDFT & 57.4\% & $+1.3$ \\
+    \hline
+\end{tabular}
+\end{center}
+
+The first four rows are the mean of the seeds 42 and 43, SDFT is only the seed 42, and the change of tool use is in points of accuracy over
+753 items, against the model before the science stage. Other terms, as the KL over the science inputs or a penalty
+over the rotation of all the cross-task latents, cut the forgetting too, but losing between 17 and 39 points of science,
+so they are not distinguishable from training less.
+
+A few observations about \texttt{rotdir}:
+
+\begin{itemize}
+    \item The rotation $R$ explains 62\% of the change over tool use but only 8\% of the change over science, that is
+    why penalizing it costs almost no science. And it only needs the science prompts, no data of the old task.
+    \item $R$ can be computed from only the first 22 steps of SFT, and an $R$ computed on the seed 42 works on the seed 43.
+    So the damage direction looks as a property of the task, not of the run.
+    \item The warmup does most of the work (from $-12.5$ to $-5.0$), and what \texttt{rotdir} adds over it is small,
+    about 1.3 points, of the order of the standard error, but with the same sign on both seeds.
+    \item SDFT is still the best method on retention.
+\end{itemize}
+
+\textbf{Scale.} On Qwen3-4B the same rotation exists, with the same relative size, but SFT does not forget tool use
+($-0.1$ points). So whether the rotation becomes forgetting depends on the model size, the bigger model absorbs it.
+
+\subsubsection{Summary}
+
+\begin{itemize}
+    \item \textbf{H1} holds: no latent is created or deleted, the forgetting comes with the rotation of the latents
+    of the tasks, and SFT rotates about 4 times more than SDFT on the stage where it forgets.
+    \item \textbf{H2} holds in its weak form: the rotation tracks the forgetting (up to 0.74), but the KL is still
+    the best predictor (0.96), as we expected.
+    \item \textbf{H3} holds partially: the rotation is causal, applied alone it reproduces most of the forgetting, and
+    penalizing only that direction during training reduces the forgetting at no cost of science. But undoing it after
+    training does not work, and its contribution on top of a longer warmup is small.
+\end{itemize}
+
+This is what we mean by a controllable prediction: the KL tells us how much the model will forget, while the rotation
+tells us \textbf{where} it forgets, and that location is something we can reproduce, measure and penalize.

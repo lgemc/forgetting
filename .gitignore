@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# training outputs and downloaded checkpoints stay out of git; they live on the Hub
+runs/
+artifacts/
+wandb/
+# LaTeX build files
+essay/*.aux
+essay/*.log
+essay/*.out
+essay/*.bbl
+essay/*.bcf
+essay/*.blg
+essay/*.fdb_latexmk
+essay/*.fls
+essay/*.run.xml
+essay/*.toc
