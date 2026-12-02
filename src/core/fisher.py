@@ -44,7 +44,7 @@ class Setup:
     layer: int
 
 
-def setup(method: str = "sft", seed: int = 0, device: str = "cuda") -> Setup:
+def setup(method: str = "sft", seed: int = 0, device: str = "cuda", layer: Optional[int] = None) -> Setup:
     coder = Crosscoder.load(hub.crosscoder(), device)
     tokenizer = hub.load_tokenizer("base")
     models = [hub.load_model(key, device=device) for key in hub.SLOTS]
@@ -65,7 +65,9 @@ def setup(method: str = "sft", seed: int = 0, device: str = "cuda") -> Setup:
     xi = torch.nn.functional.normalize(xi - (xi * unit).sum(-1, keepdim=True) * unit, dim=-1)
     rand = perp.norm(dim=-1, keepdim=True) * xi
     m = mask.float().unsqueeze(-1)
-    return Setup(coder, models, before, after, tokenizer, perp * m, rand * m, mask, a, b, coder.config.layer)
+    # at another layer than the crosscoder's, only the raw-stream tests make sense (no codes)
+    return Setup(coder, models, before, after, tokenizer, perp * m, rand * m, mask, a, b,
+                 coder.config.layer if layer is None else layer)
 
 
 def answers(s: Setup, method: str, limit: Optional[int], append_eos: bool) -> List[Dict]:
@@ -86,9 +88,13 @@ def item_streams(s: Setup, row: Dict, max_positions: int = 3072, with_reconstruc
     ids, start = got[0].to(device), got[1]
     n = ids.shape[1]
     pos = torch.arange(start - 1, n - 1, device=device)
+    codes = s.layer == s.coder.config.layer
     with torch.no_grad():
-        streams = torch.stack([act.stream_at(m, ids, s.layer)[0] for m in s.models], dim=1)
-        f_all = s.coder.encode(s.coder.normalise(streams), batch_topk=False)[pos].float()
+        if codes:
+            streams = torch.stack([act.stream_at(m, ids, s.layer)[0] for m in s.models], dim=1)
+            f_all = s.coder.encode(s.coder.normalise(streams), batch_topk=False)[pos].float()
+        else:
+            f_all = torch.zeros(len(pos), s.coder.latents, device=device)
         f = f_all * s.mask
         hb = act.stream_at(s.before, ids, s.layer)[0, pos].float()
         ha = act.stream_at(s.after, ids, s.layer)[0, pos].float()

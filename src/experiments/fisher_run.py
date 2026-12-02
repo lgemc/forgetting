@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from core import fisher  # noqa: E402
 
-KNOWN = {"layers", "steps", "conditions", "gpu_memory_utilization", "budget", "test", "method", "limit", "append_eos", "alphas", "seed", "samples", "eval_limit", "top_k", "top"}
+KNOWN = {"layer", "R_file", "save_basis", "layers", "steps", "conditions", "gpu_memory_utilization", "budget", "test", "method", "limit", "append_eos", "alphas", "seed", "samples", "eval_limit", "top_k", "top"}
 CC = ["full", "cc_rest", "cc_rot", "cc_rand", "R_rest", "R_rot", "shift", "full_minus_shift"]
 
 
@@ -28,6 +28,17 @@ def log(*a):
 
 
 def get_R(s, cfg, out_root):
+    if cfg.get("R_file"):
+        # an R written by mi-lab's phase4_rotdir_prep (e.g. from SFT's step-22 checkpoint, at any layer)
+        from safetensors import safe_open
+        with safe_open(cfg["R_file"], framework="pt") as f:
+            meta = f.metadata()
+            R = f.get_tensor("R").float()
+        if int(meta["layer"]) != s.layer:
+            raise SystemExit(f"R_file is for layer {meta['layer']}, the run is at layer {s.layer}")
+        angles = torch.linalg.eigvals(R).angle().abs()
+        return {"R": R, "explained": float("nan"), "mean_angle_deg": float(angles.mean() * 180 / np.pi),
+                "mean_shift": torch.zeros(R.shape[0])}
     path = out_root / f"R-{cfg['method']}.pt"
     if path.exists():
         return torch.load(path)
@@ -362,7 +373,7 @@ def run_planes(s, cfg, R, out):
                "top": top}
     # the same yardstick on the crosscoder's latents (from the latents run), and where the top latents' turns sit
     lat_path = ROOT / "artifacts" / "fisher" / ("latents" if cfg["method"] == "sft" else f"latents-{cfg['method']}") / "c_full.npy"
-    if lat_path.exists():
+    if lat_path.exists() and s.layer == s.coder.config.layer:
         cl = np.load(lat_path)
         summary["latents_concentration"] = concentration(cl[cl != 0])
         rank = {int(k): r for r, k in enumerate(order)}
@@ -376,6 +387,19 @@ def run_planes(s, cfg, R, out):
                           "energy_in_top10_damage_planes": float(energy[torch.as_tensor(order[:10].copy(), device="cuda")].sum())})
         summary["top_latents_in_planes"] = match
     np.save(out / "c_planes.npy", cf)
+    if cfg.get("save_basis"):
+        # the damage planes in order, for a training-time projection: basis [width, 2 * planes] and angles
+        cols, kept = [], []
+        for k in order[: cfg["save_basis"]]:
+            start, size, _ = blocks[int(k)]
+            cols.append(Q[:, start:start + size].cpu())
+            kept.append(int(k))
+        from safetensors.torch import save_file
+        save_file({"basis": torch.cat(cols, 1).contiguous(), "planes": torch.tensor(kept),
+                   "sizes": torch.tensor([blocks[k][1] for k in kept]),
+                   "damage_share": torch.tensor(cf[order[: cfg["save_basis"]]] / cf.sum())},
+                  str(out / "basis.safetensors"),
+                  metadata={"layer": str(s.layer), "method": cfg["method"], "R_file": str(cfg.get("R_file", ""))})
     return summary
 
 
@@ -487,7 +511,7 @@ def main(path):
         (out / "summary.json").write_text(json.dumps(summary, indent=1, default=float))
         log(json.dumps(summary, indent=1, default=float))
         return
-    s = fisher.setup(cfg["method"], cfg.get("seed", 0))
+    s = fisher.setup(cfg["method"], cfg.get("seed", 0), layer=cfg.get("layer"))
     R = get_R(s, cfg, out_root)
     t0 = time.time()
     if cfg["test"] == "scaling":

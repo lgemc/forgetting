@@ -1,0 +1,13 @@
+# Test 10: damage planes at layer 27 for a training-time projection. R from SFT's step-22 checkpoint (mi-lab's
+# phase4_rotdir_prep), so the subspace is known after 22 steps, before the stage's outcome; the damage it
+# attributes is the full stage's (IG along the final model's change at this layer). Saves the top planes' basis.
+test: planes
+method: sft
+layer: 27
+R_file: /home/lmanrique/main/m/projects/python/mi-lab/results/crosscoder-qwen3-0.6b-joint-api/phase4-rotdir-regularizer-step22-L27.safetensors
+limit: 300
+append_eos: true
+seed: 0
+steps: 4
+top: 20
+save_basis: 32
