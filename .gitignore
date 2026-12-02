@@ -17,3 +17,4 @@ essay/*.fdb_latexmk
 essay/*.fls
 essay/*.run.xml
 essay/*.toc
+**/output/**

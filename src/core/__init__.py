@@ -9,4 +9,6 @@
     activations  reading the residual stream of several models on the same text
     joint        training the crosscoder over the five checkpoints
     rotation     the analyses of chapter 2 (cross-task latents, bent shares, rotate back, Procrustes)
+    latents      the latents made readable: autointerp cache, logit lens, report, label table, cards
+    autointerp   naming the target latents with delphi (needs the `autointerp` extra)
 """

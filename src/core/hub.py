@@ -10,6 +10,10 @@ Everything is in one model repo, one folder per artifact:
     ├── sdft/science/            SDFT after the science stage
     ├── sdft/science/teacher/
     ├── crosscoders/joint-layer22/   the joint BatchTopK crosscoder over the five checkpoints
+    │   └── latents/             its autointerp cache, latent report and labels (once made)
+    ├── crosscoders/deprecated-joint-layer22-randomsplit/
+    │   └── latents/             an earlier crosscoder, over fine-tunes with a random tool use split
+    │                            (not the essay's checkpoints), and its 2,044 labels
     └── data/                    the splits and the saved evaluation answers
 
 The base model is `Qwen/Qwen3-0.6B` itself. A checkpoint is named by a short key ("base",
@@ -37,6 +41,10 @@ CHECKPOINTS = {
 }
 SLOTS = list(CHECKPOINTS)
 CROSSCODER = "crosscoders/joint-layer22"
+# An earlier joint crosscoder with the same recipe, over the first fine-tunes, whose tool use split was random
+# rather than by API. Those checkpoints are not in the repo; it is kept because its latents are labelled.
+DEPRECATED_CROSSCODER = "crosscoders/deprecated-joint-layer22-randomsplit"
+LATENTS = "latents"   # subfolder of a crosscoder: cache/, latents.json, labels.jsonl, labels-skipped.json
 DATA = "data"
 
 
@@ -83,12 +91,30 @@ def load_tokenizer(key: str = "base", local: Optional[str | Path] = None, **kwar
     return AutoTokenizer.from_pretrained(ckpt.repo, **ckpt.kwargs(), **kwargs)
 
 
-def download(folder: str, repo_id: str = REPO_ID) -> Path:
-    """One folder of the repo, downloaded (and cached); returns the local path of that folder"""
+def download(folder: str, repo_id: str = REPO_ID, files: Optional[Iterable[str]] = None) -> Path:
+    """One folder of the repo (or only `files` of it, glob patterns), downloaded and cached; returns its local path"""
     from huggingface_hub import snapshot_download
 
-    root = snapshot_download(repo_id, allow_patterns=[f"{folder}/*"])
+    patterns = [f"{folder}/{name}" for name in files] if files is not None else [f"{folder}/*"]
+    root = snapshot_download(repo_id, allow_patterns=patterns)
     return Path(root) / folder
+
+
+def crosscoder(folder: str = CROSSCODER, repo_id: str = REPO_ID) -> Path:
+    """A crosscoder's weights and config, without its `latents/`; pass the result to `Crosscoder.load`"""
+    return download(folder, repo_id, files=("crosscoder.safetensors", "config.json", "training.json"))
+
+
+def latents(folder: str = CROSSCODER, cache: bool = False, repo_id: str = REPO_ID) -> Path:
+    """A crosscoder's `latents/`: the report and the labels, and with `cache` the autointerp cache too"""
+    files = ["latents.json", "labels.jsonl", "labels-skipped.json"] + (["cache/*"] if cache else [])
+    return download(f"{folder}/{LATENTS}", repo_id, files=files)
+
+
+def exists(path: str, repo_id: str = REPO_ID) -> bool:
+    from huggingface_hub import file_exists
+
+    return file_exists(repo_id, path)
 
 
 def data_file(name: str, repo_id: str = REPO_ID) -> Path:

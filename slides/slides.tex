@@ -1,0 +1,639 @@
+\documentclass[aspectratio=169, 11pt]{beamer}
+
+\usetheme[progressbar=frametitle, numbering=fraction]{metropolis}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta,calc}
+\usepackage[backend=biber, style=authoryear]{biblatex}
+\addbibresource{../essay/references.bib}
+
+% The figures are shared with the essay: one source, two documents
+\graphicspath{{../essay/figures/}}
+\newcommand{\essayfig}[1]{\input{../essay/figures/#1}}
+
+\setbeamertemplate{bibliography item}{}
+\renewcommand*{\bibfont}{\scriptsize}
+
+\newcommand{\good}[1]{\textcolor{teal!70!black}{#1}}
+\newcommand{\bad}[1]{\textcolor{red!70!black}{#1}}
+
+\title{Catastrophic forgetting from a mechanistic point of view}
+\subtitle{Why supervised fine tuning forgets, and where inside the model}
+\author{Luis Gerardo Manrique Cardona}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+% =====================================================================
+\begin{frame}{The whole talk in one slide}
+    \begin{itemize}
+        \item We teach a small model \textbf{tool use}, then \textbf{science}.
+        \item With \textbf{SFT} it forgets tool use ($-12$ points). With \textbf{SDFT} it does not ($+1.3$).
+        \item Inside the model, no feature is created or deleted. The same features
+              \textbf{turn the direction} in which they write: a \textbf{rotation}.
+        \item The rotation \textbf{tracks} the forgetting, and it \textbf{causes} it:
+              \begin{itemize}
+                  \item removing it recovers 76\% of the damage,
+                  \item applying it alone reproduces 64\% of the forgetting,
+                  \item penalizing it during training reduces the forgetting at almost no cost of science.
+              \end{itemize}
+        \item The KL tells us \emph{how much} the model forgets; the rotation tells us \emph{where}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Outline}
+    \tableofcontents
+\end{frame}
+
+% =====================================================================
+\section{The problem}
+
+\begin{frame}{What is forgetting?}
+    A model learns a first task, then is adapted to a second one:
+    \[
+        \theta_0 \xrightarrow{\ \text{tool use } D_1\ } \theta_1 \xrightarrow{\ \text{science } D_2\ } \theta_2
+    \]
+    \textbf{Forgetting} is how much the first task gets worse during the second stage:
+    \[
+        \mathcal{F} = \mathcal{P}(\theta_1, D_1) - \mathcal{P}(\theta_2, D_1)
+    \]
+    where $\mathcal{P}$ is the accuracy.
+
+    \vspace{1em}
+    Known since \textcite{Catastrophic_In_McClos_1989}, and still open for language models
+    \parencite{Beyond_Static_M_Chen_2026}.
+\end{frame}
+
+\begin{frame}{What reduces forgetting today}
+    \begin{itemize}
+        \item \textbf{Low rank adaptation} (LoRA) \parencite{LoRA_Low_Rank_Hu_Ed_2021}: it forgets less,
+              but also learns less \parencite{LoRA_Learns_Les_Biderm_2024}.
+        \item \textbf{Reinforcement learning} forgets less than SFT \parencite{RL_s_Razor_Why_Shenfe_2025}.
+        \item \textbf{Self distillation} (SDFT) \parencite{Self_Distillati_Shenfe_2026}: full weight fine tune that
+              forgets less.
+    \end{itemize}
+    \vspace{1em}
+    \alert{They show that some methods forget less, but not what changes inside the model.}
+    That is the question of this work.
+\end{frame}
+
+\begin{frame}{Two methods: SFT and SDFT}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textbf{SFT} (supervised fine tune), off policy
+            \begin{itemize}
+                \item Input: the plain prompt.
+                \item Target: the human demonstration.
+                \item Loss: cross entropy on the completion.
+                \item The model's own answers are never used.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{SDFT} (self distillation), on policy
+            \begin{itemize}
+                \item The \emph{student} writes its own answer.
+                \item The \emph{teacher} is the same model, with the demonstration in its prompt.
+                \item Loss: $\mathrm{KL}(\pi_{\text{teacher}} \,\|\, \pi_{\text{student}})$ per token.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{1em}
+    Claim of \textcite{Self_Distillati_Shenfe_2026}: \textbf{on policy methods forget less}.
+\end{frame}
+
+% =====================================================================
+\section{Setup}
+
+\begin{frame}{Model and tasks}
+    \begin{itemize}
+        \item \textbf{Model}: Qwen3-0.6B with thinking \parencite{Qwen3_Technical_Yang_2025}, 28 blocks.
+              The original paper used a 7B model, but the 0.6B reproduces its behaviour.
+        \item \textbf{Stage 1, tool use} \parencite{ToolAlpaca_Tang_2023}: pick a tool and write its arguments.
+        \item \textbf{Stage 2, science} \parencite{SciKnowEval_Feng_2025}: multiple choice, answer letter in a tag.
+        \item \textbf{General text}: WikiText-103 \parencite{Pointer_Sentine_Merity_2016}, never trained on, used only
+              as neutral text to read the model.
+        \item \textbf{Same settings} for both methods, so the only difference is the method.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{What the data looks like}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textbf{Tool use}
+\begin{semiverbatim}\scriptsize
+Prompt: ... Name: Dogs ...
+  Can you show me a picture
+  of a Beagle?
+Demonstration:
+  I need to find a picture
+  of a Beagle.
+  Action: randomImage
+  Action Input: \{"breed": "Beagle"\}
+\end{semiverbatim}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Science}
+\begin{semiverbatim}\scriptsize
+Prompt: What is the dilution factor
+  if a 0.1 mL volume is diluted
+  to 25.0 mL?
+  A: 500  B: 100  C: 200  D: 250
+Demonstration:
+  <reasoning> ... 25.0 / 0.1 = 250
+  </reasoning>
+  <answer>D</answer>
+\end{semiverbatim}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A bigger tool use eval}
+    The original eval has \textbf{97 questions from only 10 APIs}: closer to 10 independent observations than to 97.
+
+    \vspace{0.5em}
+    \centering
+    \begin{tabular}{lrrr}
+        \toprule
+        Dataset & Train & Eval & APIs in eval \\
+        \midrule
+        Tool use, original split & 4046 & 97 & 10 \\
+        Tool use, \textbf{our split} & 3354 & \textbf{753} & \textbf{79} \\
+        Science & 2674 & 507 & -- \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \item We move 70 whole APIs from train to eval, so the eval still has only \textbf{unseen tools}.
+        \item The original 97 questions stay inside the eval.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Training and evaluation}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Training} (both methods)
+            \begin{itemize}\small
+                \item LR $5 \times 10^{-5}$, cosine, 10\% warmup
+                \item 2 epochs per stage, 32 prompts per step
+                \item bf16, seed 42 (43 to repeat SFT's science stage)
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Evaluation}
+            \begin{itemize}\small
+                \item Accuracy, greedy, up to 2048 tokens.
+                \item Tool use is correct when it calls the same tools with the same arguments.
+                \item Forgetting tested per question with an exact McNemar test.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{1em}
+    \alert{Caveat:} SFT's demonstrations come after an empty \texttt{<think></think>}, so SFT also teaches the
+    model to stop reasoning. Part of what we see is a change of format.
+\end{frame}
+
+% =====================================================================
+\section{Result: SFT forgets, SDFT does not}
+
+\begin{frame}{Both learn science, only SFT forgets tool use}
+    \centering
+    \includegraphics[width=0.95\textwidth]{accuracy.png}
+
+    \small Science: $31.8\% \rightarrow 60.2\%$ (SFT) and $57.4\%$ (SDFT).
+    On tool use, SFT ends 4.8 points \emph{below the base model}.
+\end{frame}
+
+\begin{frame}{The paired test over the science stage}
+    \centering
+    \begin{tabular}{llrrrr}
+        \toprule
+        Method & Seed & Newly wrong & Newly right & Net (points) & $p$ \\
+        \midrule
+        SDFT & 42 & 42 & 52 & \good{$+1.3$} & 0.35 \\
+        SFT & 42 & 109 & 18 & \bad{$\mathbf{-12.1}$} & $\mathbf{< 0.001}$ \\
+        SFT & 43 & 112 & 15 & \bad{$\mathbf{-12.9}$} & $\mathbf{< 0.001}$ \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{1em}
+    \raggedright
+    \begin{itemize}
+        \item On the original split we already saw it: SFT lost 10 and 13 questions ($p = 0.021, 0.004$), SDFT 2 and 0.
+        \item SFT after tool use drops to 3.2\% on science: a \textbf{format collapse}, it answers in tool use style
+              and loops until the length limit.
+    \end{itemize}
+\end{frame}
+
+% =====================================================================
+\section{Looking inside the model}
+
+\begin{frame}{The KL already predicts the forgetting}
+    How far the outputs move on the old task, per token:
+    \[
+        K(c_t) = \mathrm{KL}\big(\pi_{\theta_1}(\cdot \mid c_t) \,\|\, \pi_{\theta_2}(\cdot \mid c_t)\big)
+    \]
+    \begin{itemize}
+        \item SFT: 0.173 nats per token; SDFT: 0.037, about \textbf{4.6 times less}.
+        \item But it is almost the forgetting itself, measured another way.
+        \item It says \emph{how much} the outputs moved, not \emph{which part of the model} moved them.
+    \end{itemize}
+    \vspace{0.5em}
+    \alert{Goal:} not to beat the KL, but a \textbf{controllable} prediction: one made of parts of the model we can
+    measure and change.
+\end{frame}
+
+\begin{frame}{The tool: a crosscoder}
+    \centering
+    \resizebox{!}{0.62\textheight}{\essayfig{crosscoder_diagram.tex}}
+
+    \raggedright\small
+    One shared encoder reads the 5 models (base, and SFT and SDFT after each stage) at layer 22. Each model has its
+    own decoder, so a latent $j$ \textbf{means the same} in all models but can \textbf{write differently}:
+    $h^{(m)} \approx \sum_j f_j \, d_j^{(m)}$ \parencite{Sparse_Crosscoder_Lindse_2024}.
+\end{frame}
+
+\begin{frame}{What can happen to a latent}
+    Since the code $f$ is shared, only what the latent writes, $d_j^{(m)}$, can change:
+    \begin{itemize}
+        \item \textbf{Created or deleted}: its decoder is almost zero in one model.
+        \item \textbf{Scaled}: same direction, different length.
+        \item \textbf{Rotated}: different direction, $\cos(d_j^{(1)}, d_j^{(2)}) < 1$.
+    \end{itemize}
+    \vspace{0.5em}
+    \textbf{Cross-task latents}: the ones that fire on both tasks. Their rotation over the old task:
+    \[
+        R = \sum_{j \in \mathcal{S}} w_j \, \big(1 - \cos(d_j^{(1)}, d_j^{(2)})\big), \qquad w_j = \mathbb{E}_{D_1}[f_j]
+    \]
+    A latent counts more when the old task uses it more.
+\end{frame}
+
+\begin{frame}{Why BatchTopK, and our crosscoder}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            The original crosscoder uses an \textbf{L1} penalty. It creates fake ``exclusive'' latents
+            \parencite{Overcoming_Spar_Minder_2025}:
+            \begin{itemize}\small
+                \item shrinking a small decoder to zero is cheap,
+                \item one concept splits into shared + exclusive.
+            \end{itemize}
+            \textbf{BatchTopK} \parencite{BatchTopK_Bussma_2024} keeps the $k \cdot B$ largest activations of the
+            batch, with no penalty on decoder norms.
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \small
+            \begin{tabular}{ll}
+                \toprule
+                Site & after block 22 of 28 \\
+                Models & 5 \\
+                Latents & 16,384 \\
+                \quad shared by design & 3,276 \\
+                $k$ & 64 \\
+                Data & 20M positions \\
+                & \footnotesize half WikiText, half tasks \\
+                \bottomrule
+            \end{tabular}
+        \end{column}
+    \end{columns}
+    \vspace{0.5em}
+    So ``no latent is created or deleted'' cannot come from an L1 artifact.
+\end{frame}
+
+\begin{frame}{Three hypotheses}
+    \begin{description}
+        \item[H1, anatomy] Forgetting is not creating or deleting features, but \textbf{rotating} the direction in
+              which the cross-task latents write. The feature is kept, but repurposed.
+        \item[H2, prediction] The rotation \textbf{tracks} the forgetting item by item. Not better than the KL,
+              but a real part of it.
+        \item[H3, control] Acting on the rotation \textbf{changes} the forgetting: undo it and the old task comes
+              back; a random turn of the same size does not; penalize it and the model forgets less.
+    \end{description}
+    \vspace{0.5em}
+    \alert{H3 is what makes it controllable.} Without it, the rotation is just another correlate, like the KL.
+\end{frame}
+
+% =====================================================================
+\section{H1: the latents rotate}
+
+\begin{frame}{No latent is created or deleted}
+    \begin{itemize}
+        \item None of the 9,687 live latents is exclusive of a model.
+        \item We count the 5,676 that fire often and can rotate:
+    \end{itemize}
+    \centering
+    \begin{tabular}{lrr}
+        \toprule
+        Task & Latents which fire on it & Of those, cross-task \\
+        \midrule
+        Tool use & 4,093 (72.1\%) & 66.3\% \\
+        Science & 3,433 (60.5\%) & 79.1\% \\
+        Both (cross-task) & 2,714 (47.8\%) & -- \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \raggedright
+    Two thirds of the tool use latents are also used by science: this is where H1 expects the forgetting.
+\end{frame}
+
+\begin{frame}{SFT bends many more latents}
+    \begin{columns}[c]
+        \begin{column}{0.48\textwidth}
+            \textbf{Bent}: cosine between its decoders below 0.9.
+            \vspace{0.5em}
+
+            \small
+            \begin{tabular}{lrr}
+                \toprule
+                Pair & SFT & SDFT \\
+                \midrule
+                base $\rightarrow$ tool use & 24.0\% & 4.6\% \\
+                base $\rightarrow$ science & 34.2\% & 12.5\% \\
+                tool use $\rightarrow$ science & \bad{24.3\%} & \good{5.6\%} \\
+                \bottomrule
+            \end{tabular}
+            \vspace{0.5em}
+
+            \normalsize On the science stage, SFT bends about \textbf{4 times more}.
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \includegraphics[width=\textwidth]{cosine_to_base.png}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Which latents bend, and how}
+    \begin{itemize}
+        \item \textbf{The task latents bend}, not general text:
+              \begin{center}\small
+              \begin{tabular}{lrrr}
+                  \toprule
+                  Latents which prefer & tool use & science & WikiText \\
+                  \midrule
+                  bent by SFT & 46\% & 60\% & 4.5\% \\
+                  bent by SDFT & 18\% & 22\% & 0.1\% \\
+                  \bottomrule
+              \end{tabular}
+              \end{center}
+        \item Every latent bent by SDFT is also bent by SFT, but \textbf{in another direction}
+              (median cosine 0.69). SDFT is not a shorter walk on the same path.
+        \item 90--98\% of the change of the decoders is \textbf{direction}, not length.
+    \end{itemize}
+    \alert{H1 holds:} the same features, writing in another direction.
+\end{frame}
+
+\begin{frame}{The forgetting happens at the beginning}
+    Repeating SFT's science stage with 14 checkpoints:
+    \begin{itemize}
+        \item Forgetting is \textbf{complete at step 22 of 168}, right at the end of the warmup.
+        \item Science keeps improving until the end.
+        \item At step 22, \textbf{84\% of the rotation} is already done.
+        \item Order in time: first the KL over science moves, then the rotation, then the tool use loss.
+    \end{itemize}
+    \vspace{0.5em}
+    \alert{Forgetting is not the price of the whole new task, but of how training starts.}
+\end{frame}
+
+% =====================================================================
+\section{H2: the rotation tracks the forgetting}
+
+\begin{frame}{Item by item, over 753 tool use prompts}
+    Spearman correlation with the drop of log probability of each answer:
+    \vspace{0.5em}
+
+    \centering
+    \begin{tabular}{lrr}
+        \toprule
+        Predictor & SFT & SDFT \\
+        \midrule
+        KL & \textbf{0.96} & \textbf{0.84} \\
+        Rotation, with the output metric & 0.74 & 0.63 \\
+        Raw change of layer 22 & 0.72 & 0.67 \\
+        Rotation, plain cosine & 0.53 & 0.46 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \raggedright
+    \alert{H2 holds in its weak form}: the rotation tracks it (0.74), the KL is still best, as expected.
+\end{frame}
+
+\begin{frame}{A caveat: format forgetting}
+    \begin{itemize}
+        \item No measure predicts \emph{which} items go from right to wrong (AUC 0.5--0.6).
+        \item About \textbf{7 of SFT's 12 points} lost are the model \textbf{not stopping} after the tool call: it
+              keeps calling tools until the length limit.
+        \item This depends on a single token, the end of turn after \texttt{Action Input:}, which weighs very
+              little in any average over tokens.
+    \end{itemize}
+    \vspace{0.5em}
+    \begin{center}
+        \begin{tabular}{lr}
+            \toprule
+            Format forgetting (does not stop) & $\approx 7$ points \\
+            Content forgetting (wrong tool or arguments) & $\approx 5$ points \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+\end{frame}
+
+% =====================================================================
+\section{H3: the rotation causes the forgetting}
+
+\begin{frame}{Names for this section}
+    Both models are \textbf{SFT models}; only the stage changes:
+    \begin{itemize}
+        \item \textbf{tool use model}: SFT after the tool use stage ($\theta_1$),
+        \item \textbf{science model}: the same model after the science stage ($\theta_2$).
+    \end{itemize}
+    \vspace{0.5em}
+    A superscript says where a vector comes from:
+    \[
+        d_j^{\mathrm{tool}},\ d_j^{\mathrm{science}} \quad \text{(what latent $j$ writes)}, \qquad
+        h^{\mathrm{tool}},\ h^{\mathrm{science}} \quad \text{(the layer 22 stream)}
+    \]
+    The \textbf{rotation} of a latent is the \textbf{angle} $\alpha_j$ between $d_j^{\mathrm{tool}}$ and
+    $d_j^{\mathrm{science}}$.
+\end{frame}
+
+\begin{frame}{Test 1: rotating back}
+    \centering
+    \resizebox{\textwidth}{!}{\essayfig{rotate_back_diagram.tex}}
+
+    \raggedright\small
+    Patch the change of layer 22 into the tool use model, $\Delta h = h^{\mathrm{science}} - h^{\mathrm{tool}}$,
+    with and without the rotation part $\Delta^{\perp}$.
+    Removing it \textbf{recovers 76\%}; a random turn of the same size does almost nothing (2\%).
+\end{frame}
+
+\begin{frame}{Why the rotation becomes a vector}
+    An \textbf{angle cannot be subtracted} from a hidden state. So we take the vector that produces it:
+    \begin{enumerate}
+        \item Change of the write: $\Delta d_j = d_j^{\mathrm{science}} - d_j^{\mathrm{tool}}$.
+        \item Split it along the old direction $u_j = d_j^{\mathrm{tool}} / |d_j^{\mathrm{tool}}|$:
+              \[
+                  \Delta d_j^{\parallel} = (\Delta d_j \cdot u_j)\, u_j \quad \text{(only length)}, \qquad
+                  \Delta d_j^{\perp} = \Delta d_j - \Delta d_j^{\parallel} \quad \text{(the turn)}
+              \]
+        \item On a token, each latent writes $f_j$ times its direction, so the rotation in the stream is
+              \[
+                  \Delta^{\perp} = \textstyle\sum_j f_j \, \Delta d_j^{\perp}
+              \]
+        \item Patch $\Delta h - \Delta^{\perp}$: every latent back on its old direction, only its length changed.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Worked example (1/2): one latent, by hand}
+    A toy stream with 3 dimensions and 2 latents.
+    \vspace{0.3em}
+
+    \small
+    \begin{tabular}{lll}
+        \toprule
+        & latent 1 & latent 2 \\
+        \midrule
+        $d_j^{\mathrm{tool}}$ & $(1,\ 0,\ 0)$ & $(0,\ 0,\ 2)$ \\
+        $d_j^{\mathrm{science}}$ & $(1.2,\ 0.5,\ 0)$ & $(0,\ -0.6,\ 1.8)$ \\
+        angle $\alpha_j$ (the rotation) & $22.6^\circ$ & $18.4^\circ$ \\
+        \midrule
+        $\Delta d_j$ & $(0.2,\ 0.5,\ 0)$ & $(0,\ -0.6,\ -0.2)$ \\
+        $u_j$ & $(1,\ 0,\ 0)$ & $(0,\ 0,\ 1)$ \\
+        $\Delta d_j^{\parallel}$ (length) & $(0.2,\ 0,\ 0)$ & $(0,\ 0,\ -0.2)$ \\
+        $\Delta d_j^{\perp}$ (turn) & \bad{$(0,\ 0.5,\ 0)$} & \bad{$(0,\ -0.6,\ 0)$} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \normalsize
+    Check: $\tan\alpha_1 = 0.5 / 1.2 \Rightarrow 22.6^\circ$. So $\Delta d_j^{\perp}$ is exactly what turns the latent.
+\end{frame}
+
+\begin{frame}{Worked example (2/2): one token}
+    \begin{enumerate}
+        \item The crosscoder reads the token: $f_1 = 2,\ f_2 = 0.5$.
+        \item Rotation in the stream:
+              $\Delta^{\perp} = 2 \cdot (0, 0.5, 0) + 0.5 \cdot (0, -0.6, 0) = (0,\ 0.7,\ 0)$.
+        \item Full change, read from both models: $\Delta h = (0.5,\ 0.8,\ 0.2)$.
+        \item The four patches, each added to $h^{\mathrm{tool}}$, then blocks 23--28, then KL:
+    \end{enumerate}
+    \centering\small
+    \begin{tabular}{llr}
+        \toprule
+        Patch & Toy vector & Real KL share \\
+        \midrule
+        $\Delta h$ & $(0.5,\ 0.8,\ 0.2)$ & 100\% \\
+        $\Delta h - \Delta^{\perp}$ & $(0.5,\ 0.1,\ 0.2)$ & \good{24\%} \\
+        $\Delta^{\perp}$ alone & $(0,\ 0.7,\ 0)$ & 17\% \\
+        random $\Delta^{\perp}$, same size & $(0.18,\ 0.84,\ 0.8)$ & 2\% \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Test 2: the rotation as an artifact}
+    \centering
+    \resizebox{!}{0.72\textheight}{\essayfig{rotation_artifact_diagram.tex}}
+
+    \raggedright\footnotesize
+    One orthogonal matrix $R$ applied to the tool use model reproduces \bad{64\% of the forgetting} but only
+    19\% of the science. Undoing it afterwards ($R^{\top}$) recovers only 31\%: later blocks already adapted.
+\end{frame}
+
+\begin{frame}{Test 3: penalize the rotation during training (\texttt{rotdir})}
+    Idea: we know how $R$ moves the stream, so let layer 22 change in \textbf{any way except that one}.
+    \begin{enumerate}
+        \item Fit $R$ once (only needs the first 22 steps of a plain SFT run).
+        \item Damage direction of a token: $v = h_0 R - h_0 = h_0(R - I)$, $\ I$ = identity,
+              $h_0$ = frozen tool use model.
+        \item Change of the token: $h - h_0$, $\ h$ = model being trained.
+        \item How much of the change is damage, one number per science prompt:
+              \[
+                  c = \frac{\sum_t \langle h_t - h_{0,t},\ v_t \rangle}{\sum_t \lVert v_t \rVert^2}
+                  \qquad (0 = \text{none},\ 1 = \text{all of the rotation})
+              \]
+        \item Loss: $\mathcal{L} = \mathcal{L}_{\mathrm{SFT}} + \lambda \, c^2 / c_{\mathrm{SFT}}^2$
+              ($\lambda = 1$: as much rotation as plain SFT).
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{\texttt{rotdir} for one token}
+    \centering
+    \resizebox{!}{0.55\textheight}{\essayfig{rotdir_diagram.tex}}
+
+    \raggedright\small
+    Only the part along $v$ is penalized. The rest is free, and that is where science is learned:
+    $R$ explains 62\% of the change over tool use but only 8\% of the change over science.
+\end{frame}
+
+\begin{frame}{\texttt{rotdir}: results}
+    \centering
+    \begin{tabular}{lrr}
+        \toprule
+        Method & Science & Tool use change \\
+        \midrule
+        SFT & 59.0\% & \bad{$-12.5$} \\
+        SFT, 30\% warmup & 59.7\% & $-5.0$ \\
+        SFT, 30\% warmup + anchor over 5 layers & 55.9\% & $-3.8$ \\
+        SFT, 30\% warmup + \texttt{rotdir} & \textbf{58.8\%} & $\mathbf{-3.7}$ \\
+        SDFT & 57.4\% & \good{$+1.3$} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \raggedright\small
+    \begin{itemize}
+        \item Other penalties (KL over science, rotation of all latents) also cut forgetting but lose 17--39 points
+              of science: no better than training less.
+        \item $R$ from seed 42 works on seed 43: the damage direction looks like a property of the task.
+        \item Honest reading: the warmup does most of the work; \texttt{rotdir} adds about 1.3 points, same sign on
+              both seeds. SDFT is still best.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Does it scale?}
+    On \textbf{Qwen3-4B}:
+    \begin{itemize}
+        \item The same rotation exists, with the same relative size.
+        \item But SFT \textbf{does not forget} tool use ($-0.1$ points).
+    \end{itemize}
+    \vspace{1em}
+    \alert{Whether the rotation becomes forgetting depends on model size: the bigger model absorbs it.}
+\end{frame}
+
+% =====================================================================
+\section{Conclusions}
+
+\begin{frame}{Summary}
+    \begin{description}
+        \item[H1 \good{holds}] No latent is created or deleted. Forgetting comes with the rotation of the task
+              latents, and SFT rotates about 4 times more than SDFT.
+        \item[H2 \good{holds (weak)}] The rotation tracks the forgetting (0.74), the KL is still best (0.96).
+        \item[H3 \textcolor{orange!80!black}{partially}] The rotation is causal: alone it reproduces most of the
+              forgetting, and penalizing it reduces forgetting at no cost of science. But undoing it after training
+              does not work, and its gain over a longer warmup is small.
+    \end{description}
+    \vspace{0.5em}
+    \alert{The KL says how much the model forgets. The rotation says where, and that place can be reproduced,
+    measured and penalized.}
+\end{frame}
+
+\begin{frame}{Limitations and future work}
+    \begin{itemize}
+        \item SFT trains with an empty \texttt{<think></think>}: a dataset with reasoning would separate format
+              from knowledge.
+        \item One small model (0.6B); the 4B model does not forget at all.
+        \item SDFT numbers are from a single seed.
+        \item No measure predicts which single items flip from right to wrong.
+        \item \texttt{rotdir}'s gain over warmup is of the order of the standard error.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+    \printbibliography[heading=none]
+\end{frame}
+
+\end{document}
