@@ -1,0 +1,10 @@
+# Test 4: the per-position block of the Fisher in the stream, pooled over tokens; its spectrum and how each patch
+# aligns with it (alignment = v^T G v / (|v|^2 tr G / d)).
+test: spectrum
+method: sft
+limit: null          # items used to estimate G (Monte Carlo)
+samples: 4           # y ~ p draws per item
+eval_limit: null     # items used to score the patches against G
+append_eos: true
+seed: 0
+top_k: [1, 4, 16, 64, 256]

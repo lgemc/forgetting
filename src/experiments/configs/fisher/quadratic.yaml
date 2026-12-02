@@ -1,0 +1,6 @@
+# Test 2: the exact second order 1/2 (Jv)^T F (Jv) per position (JVP) against the measured KL, and the cross terms.
+test: quadratic
+method: sft
+limit: null
+append_eos: true
+seed: 0

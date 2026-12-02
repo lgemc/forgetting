@@ -1,0 +1,8 @@
+# Test 7: where does each forgetting live? The full change of layer L's stream patched into the model before the
+# stage at layer L (no crosscoder): KL on the first answer token, on the end of turn, and on the rest.
+test: layers
+method: sft
+limit: 3
+append_eos: true
+seed: 0
+layers: [3, 7, 11, 15, 19, 22, 25, 27]

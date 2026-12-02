@@ -1,0 +1,7 @@
+# Test 1: is the damage meter in the quadratic regime? KL(alpha * patch) for each patch and alpha.
+test: scaling
+method: sft
+limit: null          # all 753 tool use answers of the model before the stage
+append_eos: true     # score the end of turn the model emitted too (reported apart; excluding it = the essay)
+alphas: [0.1, 0.25, 0.5, 1.0, 1.5]
+seed: 0

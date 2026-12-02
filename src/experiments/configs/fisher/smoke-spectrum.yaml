@@ -1,0 +1,8 @@
+test: spectrum
+method: sft
+limit: 3
+samples: 2
+eval_limit: 3
+append_eos: true
+seed: 0
+top_k: [1, 16]

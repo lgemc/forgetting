@@ -1,0 +1,6 @@
+test: scaling
+method: sft
+limit: 5
+append_eos: true
+alphas: [0.1, 1.0]
+seed: 0

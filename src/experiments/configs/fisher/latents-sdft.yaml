@@ -1,0 +1,10 @@
+# Test 5 on SDFT (contrast): integrated gradients of KL(before || patched) along the full change (and along the rotation alone):
+# an additive split of the damage into rotation and rest, per position (first answer token vs the others)
+# and per latent.
+test: latents
+method: sdft
+limit: null
+append_eos: true
+seed: 0
+steps: 6
+top: 40

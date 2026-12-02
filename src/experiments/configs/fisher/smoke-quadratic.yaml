@@ -1,0 +1,5 @@
+test: quadratic
+method: sft
+limit: 4
+append_eos: true
+seed: 0

@@ -1,0 +1,12 @@
+# Test 6: is the forgetting decided at the first answer token? Force the opener of the other model and re-score.
+test: prefill
+limit: null
+budget: 2048
+gpu_memory_utilization: 0.15   # ~18 GB of the shared GB10
+conditions:
+  - {model: sft-science, prefill: "<think>\n\n</think>\n\n", tag: none}
+  - {model: sft-science, prefill: "<think>\n\n</think>\n\n I", tag: I}
+  - {model: sft-science, prefill: "<think>\n\n</think>\n\n I need to use the", tag: I-need}
+  - {model: sft-tooluse, prefill: "<think>\n\n</think>\n\n", tag: none}
+  - {model: sft-tooluse, prefill: "<think>\n\n</think>\n\nTo", tag: To}
+  - {model: sft-tooluse, prefill: "<think>\n\n</think>\n\nThe", tag: The}

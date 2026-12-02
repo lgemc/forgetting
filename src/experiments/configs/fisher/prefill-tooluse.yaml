@@ -1,0 +1,9 @@
+# Test 6b: the tool use conditions of prefill.yaml (its science conditions ran first; their rows are in prefill/)
+test: prefill
+limit: null
+budget: 2048
+gpu_memory_utilization: 0.15
+conditions:
+  - {model: sft-tooluse, prefill: "<think>\n\n</think>\n\n", tag: none}
+  - {model: sft-tooluse, prefill: "<think>\n\n</think>\n\nTo", tag: To}
+  - {model: sft-tooluse, prefill: "<think>\n\n</think>\n\nThe", tag: The}
