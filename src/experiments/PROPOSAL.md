@@ -108,6 +108,20 @@ Reading:
   without paying tool use? Seed 43 of SDFT from its own θ₀ (38.4 / 30.2) confirms the retention there:
   tool use 40.6 (+2.2; 34 lost / 51 won), science 53.6.
 
+**The 2×2 (seed 42; `sft-from-sdft0` added 2026-12-03).** Change of tool use, science after the stage:
+
+| Science stage | from SFT's θ₀ (44.9 / 3.2) | from SDFT's θ₀ (38.4 / 30.2) |
+|---|---|---|
+| SFT | −12.1, 60.2 | **−16.5, 59.6** (142 lost / 18 won) |
+| SDFT | −5.9, 32.5 | +1.3, 57.4 (s43: +2.2, 53.6) |
+
+- This corrects the reading above: the start alone does not protect. Plain SFT from SDFT's reasoning θ₀ forgets
+  *more* than SFT from its own θ₀, and its tool-use answers all switch to an empty `<think>` (753/753; θ₀: 0).
+- So it is an interaction. SDFT keeps a reasoning model reasoning; SFT's demonstrations (rendered after an empty
+  `<think>`) switch the model to no-think, and the old task breaks when it was done in the other mode. The
+  candidate mechanism is the **think / no-think format**, the "spurious forgetting" of Zheng et al. (ICLR 2025).
+- Pending to place `sft-from-sdft0` against its own train-less line: interpolation α ∈ {0.25, 0.5} (no training).
+
 Then WP2 in parameter space on SDFT's Δθ, but measured in **SFT's** G_old and science benefit: (a) SDFT just
 moves less (KL 0.027 vs 0.073, ‖Δθ‖ half) or (b) it picks low-r directions SFT's off-policy loss cannot reach.
 
