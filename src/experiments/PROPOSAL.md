@@ -92,6 +92,21 @@ Reading:
 | `sft-rft` ≈ SDFT, teacher-text ≈ SFT | on-policy data is the ingredient (RL's Razor) |
 | only full SDFT keeps tool use | the per-token KL to a moving teacher on student samples is the ingredient |
 
+**Results (seed 42, 2026-12-03).** The SFT train-less line at science ~34–40 sits near tool use 43.5.
+
+| Arm | Tool use | Science |
+|---|---|---|
+| `sdft-from-sft0` | 39.0 (−5.9; 59 lost / 15 won) | 32.5 |
+| `sft-teachertext-sft0` (2459 samples, 58% correct) | 41.8 (−3.1) | 33.9 |
+| `sft-rft-sft0` (1048 prompts kept, mostly lucky guesses) | 41.3 (−3.6) | 40.2 |
+
+- **From the same θ₀, SDFT forgets**, below the train-less line, and does not restore reasoning (empty `<think>` in
+  all 507 science answers). The retention in the sequence comes from where SDFT's science stage starts, i.e. from
+  its tool-use stage, not from its science-stage objective.
+- No single ingredient (teacher text, own correct samples) beats training less either.
+- So the question moves to stage 1: why does SDFT's tool-use stage leave a model from which science is learned
+  without paying tool use? Seed 43 of SDFT from its own θ₀ is running.
+
 Then WP2 in parameter space on SDFT's Δθ, but measured in **SFT's** G_old and science benefit: (a) SDFT just
 moves less (KL 0.027 vs 0.073, ‖Δθ‖ half) or (b) it picks low-r directions SFT's off-policy loss cannot reach.
 
