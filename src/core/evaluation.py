@@ -11,7 +11,7 @@ from . import data, hub
 BUDGET = 2048
 
 
-def _generate_vllm(path: str, prompts: List[str], budget: int, subfolder: Optional[str]) -> List[str]:
+def _generate_vllm_here(path: str, prompts: List[str], budget: int, subfolder: Optional[str]) -> List[str]:
     from vllm import LLM, SamplingParams
 
     if subfolder:  # vLLM wants a folder, so fetch the subfolder first
@@ -21,8 +21,17 @@ def _generate_vllm(path: str, prompts: List[str], budget: int, subfolder: Option
     tokenizer = llm.get_tokenizer()
     params = SamplingParams(temperature=0.0, max_tokens=budget, stop_token_ids=[tokenizer.eos_token_id])
     outputs = llm.generate(prompts, params)
-    del llm
     return [o.outputs[0].text for o in outputs]
+
+
+def _generate_vllm(path: str, prompts: List[str], budget: int, subfolder: Optional[str]) -> List[str]:
+    """vLLM in a process of its own: an engine does not give its memory back when deleted, so in one
+    process a second evaluation, or one after SDFT training, would find too little free memory"""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        return pool.submit(_generate_vllm_here, path, prompts, budget, subfolder).result()
 
 
 def _generate_hf(path: str, prompts: List[str], budget: int, subfolder: Optional[str], batch: int = 16) -> List[str]:

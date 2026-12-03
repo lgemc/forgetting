@@ -130,16 +130,6 @@ def train_sdft(start: str, task: str, output_dir: str, hp: Optional[Hyperparamet
     ema = trainer.accelerator.unwrap_model(trainer.ref_model)
     ema.save_pretrained(os.path.join(output_dir, "teacher"))
     tokenizer.save_pretrained(os.path.join(output_dir, "teacher"))
-    # The colocated vLLM engine and both models outlive train() and hold most of the (unified) GPU
-    # memory, so a later vLLM in the same process, an evaluation or the next stage, could not start.
-    import gc
-
-    if getattr(trainer, "llm", None) is not None:
-        trainer.llm.llm_engine.engine_core.shutdown()
-        trainer.llm = None
-    del trainer, model, teacher, ema
-    gc.collect()
-    torch.cuda.empty_cache()
     return output_dir
 
 

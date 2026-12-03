@@ -52,7 +52,10 @@ and the lost items are content shared with science (instrumental). SDFT sits off
 keeps tool use at +1.3, where every SFT arm at the same science loses ~4–5. **New question: what in SDFT's
 objective lets it learn science through directions that tool-use content does not share?**
 
-### A confound found before any new run: the two methods do not start from the same place
+### A known confound, never controlled: the two methods do not start from the same place
+
+Already in the essay (Discussion, error analysis: SFT's θ₀ format collapse at 3.2%, SDFT keeps its reasoning) and
+in note 10 (4B: "SDFT, otro punto de partida"). What was missing is the controlled run, `sdft-from-sft0` below.
 
 | Model | Tool use | Science |
 |---|---|---|
