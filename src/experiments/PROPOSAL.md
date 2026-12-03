@@ -294,6 +294,10 @@ For the top components of WP2:
   spectrum looks smeared, move to a learned decomposition (APD/SPD-style) with the damage as the attribution
   metric.
 - **Seeds.** Single-seed arms cannot rank λs closer than ~2 pts. Claims rest on the 2-seed rows only.
+- **Decision 2026-12-03: second-seed runs are postponed** until there are more experimental results to build on.
+  Exploration goes ahead on single-seed arms (e.g. `sdft-from-sft0`, the ladder), accepting the risk that a
+  single-seed result sends us to a wrong conclusion. Mark every single-seed number as such, and run the seeds
+  before any claim goes into the essay.
 - **Leakage.** Handled by WP0. Until then, every number that used U or R from eval answers is a pilot.
 
 ## 7. Related work to position against
