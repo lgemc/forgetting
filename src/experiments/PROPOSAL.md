@@ -43,7 +43,7 @@ collateral, the opener, is large in KL and nearly free in accuracy. Consequences
   test on decision-token gradients would mostly find the opener, which is free anyway.
 - **Lead with WP4 + WP6.** Why do science and tool-use content share directions, and how does SDFT's
   objective avoid paying for it?
-- **Confirm with seed 43** for λ=1 and α=0.5 (~40 min) before writing it into the essay.
+- **Seed 43 confirms it.** `kl_old` λ=1 s43: tool use 43.0, science 40.0, against α=0.5 from the same seed at 43.2 / 45.2. Two-seed mean of λ=1: 43.2 / 42.2. Old-data KL lands *on or below* the train-less line in accuracy.
 
 ## 0. The question
 
