@@ -105,7 +105,8 @@ Reading:
   its tool-use stage, not from its science-stage objective.
 - No single ingredient (teacher text, own correct samples) beats training less either.
 - So the question moves to stage 1: why does SDFT's tool-use stage leave a model from which science is learned
-  without paying tool use? Seed 43 of SDFT from its own θ₀ is running.
+  without paying tool use? Seed 43 of SDFT from its own θ₀ (38.4 / 30.2) confirms the retention there:
+  tool use 40.6 (+2.2; 34 lost / 51 won), science 53.6.
 
 Then WP2 in parameter space on SDFT's Δθ, but measured in **SFT's** G_old and science benefit: (a) SDFT just
 moves less (KL 0.027 vs 0.073, ‖Δθ‖ half) or (b) it picks low-r directions SFT's off-policy loss cannot reach.
