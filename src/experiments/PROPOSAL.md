@@ -45,6 +45,56 @@ collateral, the opener, is large in KL and nearly free in accuracy. Consequences
   objective avoid paying for it?
 - **Seed 43 confirms it.** `kl_old` λ=1 s43: tool use 43.0, science 40.0, against α=0.5 from the same seed at 43.2 / 45.2. Two-seed mean of λ=1: 43.2 / 42.2. Old-data KL lands *on or below* the train-less line in accuracy.
 
+## Update 2026-12-03: the question moves to SDFT (WP6 leads)
+
+The SFT-side arms have closed their own question: with old data, no mitigation beats training less in accuracy,
+and the lost items are content shared with science (instrumental). SDFT sits off that line: at science 57.4 it
+keeps tool use at +1.3, where every SFT arm at the same science loses ~4–5. **New question: what in SDFT's
+objective lets it learn science through directions that tool-use content does not share?**
+
+### A confound found before any new run: the two methods do not start from the same place
+
+| Model | Tool use | Science |
+|---|---|---|
+| SFT tool-use model (SFT's θ₀) | 44.9 | **3.2** |
+| SFT after science | 32.8 (−12.1) | 60.2 (+57.0) |
+| SDFT tool-use model (SDFT's θ₀) | 38.4 | **30.2** |
+| SDFT after science | 39.7 (+1.3) | 57.4 (+27.2) |
+
+"Both learn science almost equally" holds at the end point only. SFT's tool-use stage broke science (empty
+`<think>`, the tool-use opener), so its science stage has to climb twice as far; SDFT's θ₀ still reasons. SDFT
+also starts 6.5 points lower on tool use, with less precise content to lose. Every SFT-vs-SDFT number so far
+compares two different stages.
+
+**Retrace check (null).** Does SFT's science stage walk back its tool-use stage? `retrace.py` (self-distillation
+repo, `results/retrace/`): −cos(Δθ_tool, Δθ_sci) = −0.046 (SFT) and −0.043 (SDFT); the share of Δθ_sci along
+−Δθ_tool is ~0. Not a weight-space undo. SFT's science step is 2.1× longer (‖Δθ_sci‖ 7.6 vs 3.6).
+
+### The ingredient ladder (running, `logs/ladder-run.sh`, all from SFT's θ₀ unless noted, seed 42, 168 steps)
+
+| Arm | What it isolates | Data / objective |
+|---|---|---|
+| `sdft-from-sft0` | the starting point (the confound above) | SDFT from SFT's θ₀ |
+| `sft-rft-sft0` | on-policy *data* alone | SFT on θ₀'s own samples, 8 per prompt at T=1, first correct kept (`gen_science.py student`) |
+| `sft-teachertext-sft0` | the teacher's *text* alone, no on-policy loss | SFT on the demonstration-conditioned θ₀'s samples (`gen_science.py teacher`) |
+| `sdft-sdft0-s43` | seed spread of the +1.3 | SDFT from SDFT's θ₀, seed 43 |
+
+Reading:
+
+| Outcome | Interpretation |
+|---|---|
+| `sdft-from-sft0` also keeps tool use | the objective, not the start; go down the ladder |
+| `sdft-from-sft0` forgets like SFT | the advantage is the starting model (a reasoning θ₀ that needs a short science step) |
+| `sft-teachertext` ≈ SDFT | the targets (self-generated, in-distribution text) do the work, not the on-policy KL |
+| `sft-rft` ≈ SDFT, teacher-text ≈ SFT | on-policy data is the ingredient (RL's Razor) |
+| only full SDFT keeps tool use | the per-token KL to a moving teacher on student samples is the ingredient |
+
+Then WP2 in parameter space on SDFT's Δθ, but measured in **SFT's** G_old and science benefit: (a) SDFT just
+moves less (KL 0.027 vs 0.073, ‖Δθ‖ half) or (b) it picks low-r directions SFT's off-policy loss cannot reach.
+
+Caveat on `sft-rft`: θ₀ scores 3.2% greedy, so the kept set may be small; it is repeated to 168 steps, and its
+size is in `data/gen/rft-sft0/gen_stats.json`.
+
 ## 0. The question
 
 Is forgetting under SFT mostly **collateral** (directions that damage tool use and buy little science, so it can
