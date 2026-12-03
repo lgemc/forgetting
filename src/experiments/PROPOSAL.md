@@ -4,6 +4,47 @@ Next steps after the Fisher tests ([FISHER.md](FISHER.md)) and the first mitigat
 `logs/project-run-{1,2}.log`, `logs/klold-run-A.log`). Setting as before: Qwen3-0.6B, tool use → science,
 SFT vs SDFT, damage = KL(before ‖ after) and tool-use accuracy.
 
+## Update after WP1 (2026-12-02, evening): the frontier in accuracy is the "train less" line
+
+Seed 42, tool use before 44.9; interpolation θ₀ + α(θ_warmup30 − θ₀) on warmup30-s43 (`interpolate.py`).
+
+| Arm | Tool use | Science | Per-token KL on tool use (train) | p(" I") at the first token (eval) |
+|---|---|---|---|---|
+| warmup30 (s42 / s43) | 39.6 / 40.2 | 59.7 / 59.4 | 0.098 | 0.17 |
+| `kl_old` λ=0.1 | 40.9 | 57.0 | 0.034 | 0.97 |
+| `kl_old` λ=0.3 | 40.2 | 47.9 | 0.045 | 0.97 |
+| `kl_old` λ=1 | 43.4 | 44.4 | 0.042 | 0.98 |
+| interpolation α=0.75 | 41.0 | 54.6 | | |
+| interpolation α=0.5 | 43.2 | 45.2 | | |
+
+- **`kl_old` does exactly what it targets in KL, and it buys almost no accuracy beyond training less.** It removes
+  the opener change completely (on eval prompts too) and cuts the per-token KL to a third. Yet λ=1 equals α=0.5 on
+  both axes, and λ=0.1 sits within noise of α=0.75 (+2.4 science; SE ≈ 2.2 pts at n = 507).
+- **The opener is collateral in KL but not in accuracy.** In warmup30, 517 eval answers open with something
+  other than " I" and most are still correct. FISHER §5's 36 recovered items were measured under plain SFT
+  (−12.5), not warmup30.
+- **What is lost is content.** With `kl_old`, all 45 lost items are well formatted:
+  - 31 call another (often invented) action;
+  - 14 change an argument value ("en" for "English", addressLine2 folded into addressLine1).
+
+  These are low-margin precision tokens that the per-token mean KL barely weighs. Two seeds of warmup30 disagree
+  on only 37 items, so the losses are systematic, not noise.
+- **λ=0.3 is unstable.** It loses more science than λ=1, and its KL is not lower. With one old example every
+  4 prompts the term is high-variance. A larger old batch, or spreading the term over every micro-batch, would
+  clean the λ curve but not change its endpoints.
+
+**Reading (decision rules of §4).** In accuracy the generalized spectrum behaves as **flat**: the damage that
+costs tool-use answers comes from the same directions that learn science (instrumental). The part that is
+collateral, the opener, is large in KL and nearly free in accuracy. Consequences:
+
+- **WP2 changes metric.** Attribute with the **margin of the chosen token on action names and argument values**
+  of the lost items, not the mean KL. Report both, because their disagreement is itself the finding.
+- **WP5's Jacobian projection is deprioritized.** A binary filter cannot beat a flat spectrum, and its spectrum
+  test on decision-token gradients would mostly find the opener, which is free anyway.
+- **Lead with WP4 + WP6.** Why do science and tool-use content share directions, and how does SDFT's
+  objective avoid paying for it?
+- **Confirm with seed 43** for λ=1 and α=0.5 (~40 min) before writing it into the essay.
+
 ## 0. The question
 
 Is forgetting under SFT mostly **collateral** (directions that damage tool use and buy little science, so it can
