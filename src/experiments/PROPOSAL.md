@@ -142,6 +142,27 @@ science strict, lenient letter extraction in brackets):
 - Common reading for both models: at this scale the forgetting follows the **format shifts** each stage induces
   (opener, stop, think / no-think, narration), whatever the method.
 
+### Format vs content (`rescore_lenient.py`, 2026-12-04)
+
+Lenient parsers on the saved answers (tool use: actions as a set, normalized names, brace-matched inputs with a
+Python-literal fallback; science: any recoverable A–D). Tool-use change = content + format:
+
+| Stage | Strict | Content | Format |
+|---|---|---|---|
+| Qwen SFT science | −12.1 | −9.7 | −2.4 |
+| Qwen warmup30 | −5.3 | −4.8 | −0.5 |
+| Qwen `kl_old` λ=1 | −1.5 | −2.1 | +0.7 |
+| Qwen SDFT from SFT's start | −5.8 | −4.5 | −1.3 |
+| Qwen SFT from SDFT's start | −16.5 | −9.8 | **−6.6** |
+| Gemma SFT from SFT | −5.0 | −4.4 | −0.7 |
+| Gemma SDFT from SDFT | −9.2 | −9.7 | +0.5 |
+
+- **Tool-use forgetting is content** in every arm but one (Qwen's think → no-think switch). This corrects the
+  "forgetting follows format shifts" reading above: format explains the **science** collapses (Qwen SFT stage 1
+  3.2 → 28.2 lenient, Gemma 0.0 → 10.5, both at or below the 25% chance of a guessed letter; Gemma SDFT 6.9 → 46.9)
+  and the think/no-think case, while what tool use loses is wrong actions and argument values, as the `kl_old`
+  analysis found.
+
 Then WP2 in parameter space on SDFT's Δθ, but measured in **SFT's** G_old and science benefit: (a) SDFT just
 moves less (KL 0.027 vs 0.073, ‖Δθ‖ half) or (b) it picks low-r directions SFT's off-policy loss cannot reach.
 
