@@ -122,6 +122,26 @@ Reading:
   candidate mechanism is the **think / no-think format**, the "spurious forgetting" of Zheng et al. (ICLR 2025).
 - Pending to place `sft-from-sdft0` against its own train-less line: interpolation α ∈ {0.25, 0.5} (no training).
 
+### Non-thinking replication: Gemma-3-1B-it (2026-12-04, seed 42)
+
+Base 13.6 tool use / 19.1 science. Stage 1: SFT 36.7 / **0.0** (science answers open with "I need to…", loop, no
+`<answer>`: the tool-use format collapse without any `<think>`); SDFT 28.3 / 21.9. Science stage (tool use change;
+science strict, lenient letter extraction in brackets):
+
+| Science stage | from SFT's stage 1 | from SDFT's stage 1 |
+|---|---|---|
+| SFT | −5.0; 57.0 (57.0) | **−1.2**; 55.0 (55.0) |
+| SDFT | −3.9; 0.0 (6.5) | **−9.2**; 6.9 (46.9) |
+
+- Qwen's −16.5 for SFT from SDFT's start was the think → no-think switch: without thinking it is the mildest cell.
+- At 1B, SDFT does not retain. From its own start it forgets the most, and its strict science fails because the
+  "example" teacher template ("including the thinking process") teaches narration ("Okay, let's…"); only 83/507
+  answers close with `<answer>`, while lenient extraction shows it learned (25 → 46.9). From SFT's collapsed start it
+  learns nothing, the paper's own limitation ("a fundamental shift in generation patterns"). The paper reports
+  SDFT below SFT under ~3B (weak ICL), so this is the expected regime.
+- Common reading for both models: at this scale the forgetting follows the **format shifts** each stage induces
+  (opener, stop, think / no-think, narration), whatever the method.
+
 Then WP2 in parameter space on SDFT's Δθ, but measured in **SFT's** G_old and science benefit: (a) SDFT just
 moves less (KL 0.027 vs 0.073, ‖Δθ‖ half) or (b) it picks low-r directions SFT's off-policy loss cannot reach.
 
