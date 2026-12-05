@@ -1,0 +1,22 @@
+# Level A, noise sweep: sigma_in = 0.1 (grid-c is 0.3). Fewer rho values; same arms.
+N: 100
+d: 10
+M: 4
+K: 16
+v_init: 0.1
+lr: 0.003
+batch: 256
+steps_A: 4000
+steps_B: 4000
+n_eval: 4096
+n_fisher: 2048
+alphas: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+lambdas: [0.1, 1, 10, 100, 1000]
+gpm_eps: [0.9, 0.99, 0.999]
+spec_delta: 1.0e-6
+rho_in: [0.0, 0.8, 0.99]
+rho_f: [0.0, 1.0]
+rho_r: [0.0, 0.5, 1.0]
+seeds: [0, 1, 2]
+sigma_in: 0.1
+out_dir: artifacts/toy/grid-d
