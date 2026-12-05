@@ -16,7 +16,8 @@ Definitions. *Forgetting* = relMSE_A after stage B − after stage A (relMSE 1 =
 forgetting of the interpolation line θ_A + α(θ_plain − θ_A) at the arm's B loss minus the arm's forgetting, best over
 its λ / ε among points that learn B at least as well as the line at α = 0.5; positive = beats training less.
 *dirs 50/80* = generalized eigendirections of (G_A, G_B) needed for 50 / 80% of the plain update's quadratic damage.
-*Q/true* = quadratic damage ½ Δθᵀ G_A Δθ over the true forgetting.
+*Q/true* = ½ Δθᵀ G_A Δθ over the true forgetting. With relMSE = E(f − y)²/Var and G_A = E[JJᵀ]/Var, the Hessian at a
+zero-residual θ_A is 2 G_A, so the second-order forgetting is Δθᵀ G_A Δθ: **an exact quadratic model gives Q/true = 0.5**.
 
 ## 1. The three grids in one table
 
@@ -76,8 +77,11 @@ spectrum says where the damage is, not whether a method that only sees θ_A can 
 - The damage spreads out: 9–138 directions for 50% and 165–389 for 80%, growing with ρ_in. This is the flat r
   spectrum of prediction 2, and with noise it arrives gradually instead of at ρ_in = 1.
 
-**The quadratic model captures about half the damage everywhere** (Q/true 0.40–0.56): `func` and `ewc_full` differ
-by more than an approximation error once the update leaves the quadratic regime.
+**The quadratic model explains nearly all of the plain update's forgetting** (Q/true 0.40–0.56, i.e. true / Δθᵀ G_A Δθ
+between 0.9 and 1.25; see the definition above). *Corrected 2026-12-05: the first version of this file read Q/true
+≈ 0.5 as "half the damage", missing the factor 2.* So the gap between `func` and `ewc_full` does not come from the
+plain update leaving the quadratic regime; the likelier source is that G_A is fixed at θ_A while each penalized arm
+moves along its own path.
 
 ## 3. The predictions
 
