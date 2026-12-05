@@ -47,3 +47,16 @@ rank leaves little room. Next: run GPM in the LLM, starting with `down_proj` in 
 compare it with the interpolation line as in the toy. One checkpoint and one data seed.
 
 The math behind these measures is in the course `m/courses/geometria-del-olvido/` (chapter 7).
+
+## Follow-up: GPM on down_proj (2026-12-05)
+
+Run in `m/projects/python/model-diffing/self-distillation` and written up in
+`m/proposals/sdft-model-diffing/12-gpm-down-proj.md`. The setup is GPM on all 28 `down_proj`s in the science stage
+(warmup30 recipe), with energy bases ε 0.9/0.99/0.999 of tool use's inputs. After fixing a bf16 rounding leak in the
+projection:
+
+- Freezing 93% of each `down_proj`'s input directions costs no science (59.8% vs 60.0%). The room the excess
+  measure showed is real.
+- No ε leaves warmup30's interpolation line beyond noise (−1.9 to +0.9 tool-use points).
+- Room to learn is not protection from forgetting. The damage goes through the rest of the block, as with the toy's
+  `gpm_l1`.
