@@ -18,6 +18,8 @@ import numpy as np
 import torch
 import yaml
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 SQ2 = math.sqrt(2.0)
 
 
@@ -47,6 +49,7 @@ class Cell:
         self.W = {"A": WA, "B": rho_f * WA + math.sqrt(max(0.0, 1 - rho_f ** 2)) * Wp}
         self.v = {"A": vA, "B": rho_r * vA + math.sqrt(max(0.0, 1 - rho_r ** 2)) * vp}
         self.d = d
+        self.sigma_in = c.get("sigma_in", 0.0)     # isotropic input noise in all N dims; labels use the clean x
         self.gen = gen
         # Fixed eval sets; the variance of each teacher's output normalizes its MSE.
         self.eval = {t: self.sample(t, c["n_eval"]) for t in "AB"}
@@ -56,6 +59,8 @@ class Cell:
         z = torch.randn(n, self.d, generator=self.gen, dtype=torch.float64)
         x = z @ self.U[t].T
         y = g(x @ self.W[t].T) @ self.v[t]
+        if self.sigma_in > 0:
+            x = x + self.sigma_in * torch.randn(x.shape, generator=self.gen, dtype=torch.float64)
         return x.float(), y.float()
 
 
@@ -237,7 +242,7 @@ def main():
     ap.add_argument("--only", default="", help="e.g. rho_in=0.5,rho_f=1,rho_r=0 (one cell, all seeds)")
     a = ap.parse_args()
     c = yaml.safe_load(open(a.config))
-    out = c["out_dir"]
+    out = os.path.join(ROOT, c["out_dir"])          # relative out_dir is from the repo root, not the cwd
     jobs = [(c, ri, rf, rr, s, out) for ri, rf, rr, s in
             itertools.product(c["rho_in"], c["rho_f"], c["rho_r"], c["seeds"])]
     if a.only:

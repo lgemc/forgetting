@@ -24,7 +24,7 @@ The theory that answers this lives in small models:
 - RL's Razor (Shenfeld et al., ICLR 2026): forgetting follows the KL to the base model on the *new* task;
   on-policy updates pick KL-minimal solutions.
 
-## Level A · Teacher-student, exact (running first)
+## Level A · Teacher-student, exact (done 2026-12-05: [RESULTS.md](RESULTS.md))
 
 **Setup** (`teacher_student.py`, configs in `configs/`):
 
