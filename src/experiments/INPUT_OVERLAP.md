@@ -60,3 +60,9 @@ projection:
 - No ε leaves warmup30's interpolation line beyond noise (−1.9 to +0.9 tool-use points).
 - Room to learn is not protection from forgetting. The damage goes through the rest of the block, as with the toy's
   `gpm_l1`.
+
+**Update (2026-12-06):** `m/proposals/sdft-model-diffing/13-gpm-completo.md` covers full GPM, with all seven linears of
+every block protected, the norms and embedding frozen, and position 0 (the attention sink) given its own basis.
+- At ε = 0.9 it keeps tool use at 44.4% (−0.5) with 54.8% science.
+- That is +3.4 over the interpolation line at equal science, and it replicates on seed 43 (+2.8; paired p ≤ 0.003).
+- The room the excess measure found is enough for science once every input of the block is covered.
